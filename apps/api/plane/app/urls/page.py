@@ -21,7 +21,24 @@ from plane.app.views.page.wiki import (
     WikiPageVersionEndpoint,
 )
 
+from plane.app.views.page.wiki_collection import (
+    WikiCollectionEndpoint,
+    WikiCollectionsEndpoint,
+    WikiPageCollectionEndpoint,
+)
+
 urlpatterns = [
+    path("workspaces/<str:slug>/wiki/collections/", WikiCollectionsEndpoint.as_view(), name="wiki-collections"),
+    path(
+        "workspaces/<str:slug>/wiki/collections/<uuid:collection_id>/",
+        WikiCollectionEndpoint.as_view(),
+        name="wiki-collection",
+    ),
+    path(
+        "workspaces/<str:slug>/wiki/pages/<uuid:page_id>/collection/",
+        WikiPageCollectionEndpoint.as_view(),
+        name="wiki-page-collection",
+    ),
     path(
         "workspaces/<str:slug>/wiki/pages/",
         WikiPageEndpoint.as_view(http_method_names=["get", "post", "head", "options"]),

@@ -13,19 +13,26 @@ from rest_framework.response import Response
 from plane.app.serializers import PageBinaryUpdateSerializer, PageVersionDetailSerializer, PageVersionSerializer
 from plane.app.views.base import BaseAPIView
 from plane.bgtasks.page_version_task import save_page_version
-from plane.db.models import Page, PageVersion
-from plane.utils.workspace_wiki import can_manage_wiki_page, visible_wiki_pages, wiki_memberships
+from plane.db.models import Page, PageVersion, Workspace
+from plane.utils.workspace_wiki import (
+    can_manage_wiki_page,
+    next_wiki_page_order,
+    visible_wiki_pages,
+    wiki_memberships,
+    wiki_page_collection,
+)
 
 
 class WikiPageSerializer(serializers.ModelSerializer):
     can_manage = serializers.SerializerMethodField()
+    collection_id = serializers.UUIDField(source="wiki_collection_id", required=False, allow_null=True)
 
     class Meta:
         model = Page
         fields = (
             "id", "name", "owned_by", "access", "workspace", "description_html",
             "is_locked", "archived_at", "logo_props", "view_props", "can_manage",
-            "created_at", "updated_at",
+            "created_at", "updated_at", "collection_id",
         )
         read_only_fields = ("owned_by", "workspace", "description_html", "is_locked", "archived_at")
 
@@ -40,7 +47,7 @@ class WikiPageEndpoint(BaseAPIView):
         if page_id is None:
             # The list and the detail use the same permission policy. Keep document bodies out of the list.
             result = WikiPageSerializer(
-                pages.defer("description_html").iterator(),
+                pages.defer("description_html").order_by("sort_order", "created_at").iterator(),
                 many=True,
                 context={"membership": membership},
             )
@@ -54,7 +61,19 @@ class WikiPageEndpoint(BaseAPIView):
         membership = get_object_or_404(wiki_memberships(request.user), workspace__slug=slug)
         serializer = WikiPageSerializer(data=request.data, context={"membership": membership})
         serializer.is_valid(raise_exception=True)
-        serializer.save(workspace_id=membership.workspace_id, owned_by=request.user, is_workspace_wiki=True)
+        Workspace.objects.select_for_update().get(pk=membership.workspace_id)
+        collection = wiki_page_collection(
+            membership.workspace_id,
+            serializer.validated_data.get("access", Page.PUBLIC_ACCESS),
+            serializer.validated_data.get("wiki_collection_id"),
+        )
+        serializer.save(
+            workspace_id=membership.workspace_id,
+            owned_by=request.user,
+            is_workspace_wiki=True,
+            wiki_collection_id=collection.pk if collection else None,
+            sort_order=next_wiki_page_order(collection) if collection else Page.DEFAULT_SORT_ORDER,
+        )
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @transaction.atomic
@@ -68,6 +87,7 @@ class WikiPageEndpoint(BaseAPIView):
         serializer = WikiPageSerializer(page, data=request.data, partial=True, context={"membership": membership})
         # Select visibility when creating a page. Updating content must not change who can receive live updates.
         serializer.fields["access"].read_only = True
+        serializer.fields["collection_id"].read_only = True
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)

@@ -20,6 +20,24 @@ def get_view_props():
     return {"full_width": False}
 
 
+class WikiCollection(BaseModel):
+    workspace = models.ForeignKey("db.Workspace", on_delete=models.CASCADE, related_name="wiki_collections")
+    name = models.CharField(max_length=255)
+    is_general = models.BooleanField(default=False)
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "wiki_collections"
+        ordering = ("position", "created_at")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workspace"],
+                condition=models.Q(is_general=True, deleted_at__isnull=True),
+                name="one_general_wiki_collection_per_workspace",
+            )
+        ]
+
+
 class Page(BaseModel):
     PRIVATE_ACCESS = 1
     PUBLIC_ACCESS = 0
@@ -50,6 +68,9 @@ class Page(BaseModel):
     logo_props = models.JSONField(default=dict)
     is_global = models.BooleanField(default=False)
     is_workspace_wiki = models.BooleanField(default=False)
+    wiki_collection = models.ForeignKey(
+        WikiCollection, on_delete=models.SET_NULL, null=True, blank=True, related_name="pages"
+    )
     projects = models.ManyToManyField("db.Project", related_name="pages", through="db.ProjectPage")
     moved_to_page = models.UUIDField(null=True, blank=True)
     moved_to_project = models.UUIDField(null=True, blank=True)
