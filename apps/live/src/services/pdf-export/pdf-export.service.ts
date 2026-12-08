@@ -6,7 +6,10 @@
 
 import { Effect } from "effect";
 import sharp from "sharp";
-import { getAllDocumentFormatsFromDocumentEditorBinaryData } from "@plane/editor/server";
+import {
+  getAllDocumentFormatsFromDocumentEditorBinaryData,
+  getBinaryDataFromDocumentEditorHTMLString,
+} from "@plane/editor/server";
 import type { PDFExportMetadata, TipTapDocument } from "@/lib/pdf";
 import { renderPlaneDocToPdfBuffer } from "@/lib/pdf";
 import { fetchPublicImage } from "@/lib/public-image-fetch";
@@ -112,7 +115,16 @@ export class PdfExportService extends Effect.Service<PdfExportService>()("PdfExp
           );
         }
 
-        const binaryData = new Uint8Array(descriptionBinary);
+        let binaryData = new Uint8Array(descriptionBinary);
+        if (!binaryData.byteLength) {
+          const page = yield* tryAsync(
+            () => pageService.fetchDetails(pageId),
+            (cause) => new PdfContentFetchError({ message: "Failed to fetch page content", cause })
+          ).pipe(withTimeoutAndRetry("fetch page details", { timeoutMs: CONTENT_FETCH_TIMEOUT_MS, maxRetries: 3 }));
+          binaryData = new Uint8Array(
+            getBinaryDataFromDocumentEditorHTMLString(page.description_html ?? "<p></p>", page.name) ?? []
+          );
+        }
         const { contentJSON, titleHTML } = getAllDocumentFormatsFromDocumentEditorBinaryData(binaryData, true);
 
         return {

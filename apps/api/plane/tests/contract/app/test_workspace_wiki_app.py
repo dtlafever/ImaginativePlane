@@ -50,7 +50,9 @@ def test_shared_wiki_rest_and_live_access(session_client, workspace):
     assert str(created.data["owned_by"]) == str(member.member_id)
     assert not ProjectPage.objects.filter(page_id=page_id).exists()
     assert session_client.get(access_url(workspace, page_id)).json() == {
-        "scope": "workspace", "project_id": None, "read_only": False,
+        "scope": "workspace",
+        "project_id": None,
+        "read_only": False,
     }
     assert collaborator.get(access_url(workspace, page_id, "edit")).status_code == 200
     description_url = page_url(workspace, page_id) + "description/"
@@ -80,8 +82,12 @@ def test_private_wiki_history_search_and_signed_asset(session_client, workspace,
     other_workspace = Workspace.objects.create(slug="wiki-other", name="Other", owner=create_user)
     _, external = wiki_member(other_workspace)
     asset = FileAsset.objects.create(
-        page_id=page_id, workspace=workspace, is_uploaded=True, entity_type="PAGE_DESCRIPTION",
-        asset=f"{workspace.id}/wiki.png", attributes={"name": "wiki.png", "type": "image/png"},
+        page_id=page_id,
+        workspace=workspace,
+        is_uploaded=True,
+        entity_type="PAGE_DESCRIPTION",
+        asset=f"{workspace.id}/wiki.png",
+        attributes={"name": "wiki.png", "type": "image/png"},
     )
     presign = mocker.patch(
         "plane.app.views.asset.v2.S3Storage.generate_presigned_url", return_value="https://storage.example/wiki.png"
@@ -100,6 +106,7 @@ def test_private_wiki_history_search_and_signed_asset(session_client, workspace,
         ):
             assert page_id not in client.get(url).content.decode()
     assert presign.call_count == 1
-    assert page_id in session_client.get(
-        f"/api/workspaces/{workspace.slug}/search/?entities=page&search=Private"
-    ).content.decode()
+    assert (
+        page_id
+        in session_client.get(f"/api/workspaces/{workspace.slug}/search/?entities=page&search=Private").content.decode()
+    )

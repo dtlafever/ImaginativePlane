@@ -11,9 +11,7 @@ from plane.db.models.project import ROLE
 
 
 def wiki_memberships(user):
-    return WorkspaceMember.objects.filter(
-        member=user, is_active=True, role__in=(ROLE.ADMIN.value, ROLE.MEMBER.value)
-    )
+    return WorkspaceMember.objects.filter(member=user, is_active=True, role__in=(ROLE.ADMIN.value, ROLE.MEMBER.value))
 
 
 def visible_wiki_pages(user, **scope):
@@ -49,7 +47,7 @@ def wiki_page_collection(workspace_id, access, collection_id=None):
 
 
 def next_wiki_page_order(collection):
-    last_order = collection.pages.filter(
-        is_workspace_wiki=True, access=Page.PUBLIC_ACCESS
-    ).aggregate(last=Max("sort_order"))["last"]
+    last_order = collection.pages.filter(is_workspace_wiki=True, access=Page.PUBLIC_ACCESS).aggregate(
+        last=Max("sort_order")
+    )["last"]
     return (last_order or 0) + 1

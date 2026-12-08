@@ -46,20 +46,28 @@ def test_collection_move_and_delete_preserve_page(session_client, workspace):
     assert session_client.delete(f"{url}{general['id']}/").status_code == 400
     handbook = session_client.post(url, {"name": "Handbook"}, format="json").json()
     product = session_client.post(url, {"name": "Product"}, format="json").json()
-    assert session_client.put(
-        url, {"collection_ids": [product["id"], handbook["id"]]}, format="json"
-    ).status_code == 204
+    assert (
+        session_client.put(url, {"collection_ids": [product["id"], handbook["id"]]}, format="json").status_code == 204
+    )
     assert [item["id"] for item in member.get(url).json()] == [general["id"], product["id"], handbook["id"]]
     assert session_client.patch(f"{url}{handbook['id']}/", {"name": "Manual"}, format="json").status_code == 200
     created = member.post(page_url(workspace), {"name": "Welcome"}, format="json").json()
     assert created["collection_id"] == general["id"]
     page_id = created["id"]
-    assert member.patch(
-        page_url(workspace, page_id) + "description/", {"description_html": "<p>Existing content</p>"}, format="json"
-    ).status_code == 200
-    assert member.put(
-        page_url(workspace, page_id) + "collection/", {"collection_id": handbook["id"]}, format="json"
-    ).status_code == 204
+    assert (
+        member.patch(
+            page_url(workspace, page_id) + "description/",
+            {"description_html": "<p>Existing content</p>"},
+            format="json",
+        ).status_code
+        == 200
+    )
+    assert (
+        member.put(
+            page_url(workspace, page_id) + "collection/", {"collection_id": handbook["id"]}, format="json"
+        ).status_code
+        == 204
+    )
     assert member.get(page_url(workspace)).json()[0]["collection_id"] == handbook["id"]
     assert session_client.delete(f"{url}{handbook['id']}/").status_code == 204
     detail = member.get(page_url(workspace, page_id)).json()
@@ -87,8 +95,6 @@ def test_collection_ids_cannot_cross_scope_or_reveal_private_pages(workspace, se
             page_url(workspace, page_id) + "collection/", {"collection_id": str(target)}, format="json"
         )
         assert response.status_code == result
-    assert client.post(
-        page_url(workspace), {"collection_id": str(foreign.id)}, format="json"
-    ).status_code == 404
+    assert client.post(page_url(workspace), {"collection_id": str(foreign.id)}, format="json").status_code == 404
     assert private["id"] not in other_member.get(page_url(workspace)).content.decode()
     assert Page.objects.get(pk=private["id"]).wiki_collection_id is None

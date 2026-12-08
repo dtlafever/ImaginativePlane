@@ -13,6 +13,7 @@ import { Button } from "@makeplane/propel/elements/button";
 import { EPageAccess, EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
 import { getPageName } from "@plane/utils";
 import { LogoSpinner } from "@/components/common/logo-spinner";
+import { CreateFromTemplate } from "@/components/pages/modals/create-from-template";
 import { PageHead } from "@/components/core/page-title";
 import { useUserPermissions } from "@/hooks/store/user";
 import type { TWikiCollection, TWikiPage } from "@/services/page/wiki-page.service";
@@ -108,15 +109,25 @@ export default observer(function WikiList() {
         <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-heading-lg-semibold">Wiki</h1>
           {pages && collections && (
-            <Button
-              variant="primary"
-              size="sm"
-              stretch="auto"
-              disabled={busy}
-              onClick={() => createPage(EPageAccess.PRIVATE)}
-            >
-              New private page
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <CreateFromTemplate
+                workspaceSlug={workspaceSlug}
+                collections={collections}
+                onCreate={async (payload) => {
+                  const page = await service.create(payload);
+                  await navigate(`${wikiUrl}/${page.id}`);
+                }}
+              />
+              <Button
+                variant="primary"
+                size="sm"
+                stretch="auto"
+                disabled={busy}
+                onClick={() => createPage(EPageAccess.PRIVATE)}
+              >
+                New private page
+              </Button>
+            </div>
           )}
         </header>
         {mutationError && (

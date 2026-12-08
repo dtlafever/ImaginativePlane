@@ -20,6 +20,19 @@ def get_view_props():
     return {"full_width": False}
 
 
+class PageTemplate(BaseModel):
+    workspace = models.ForeignKey("db.Workspace", on_delete=models.CASCADE, related_name="page_templates")
+    project = models.ForeignKey(
+        "db.Project", on_delete=models.CASCADE, null=True, blank=True, related_name="page_templates"
+    )
+    name = models.CharField(max_length=255)
+    description_html = models.TextField(default="<p></p>", blank=True)
+
+    class Meta:
+        db_table = "page_templates"
+        ordering = ("name", "created_at")
+
+
 class WikiCollection(BaseModel):
     workspace = models.ForeignKey("db.Workspace", on_delete=models.CASCADE, related_name="wiki_collections")
     name = models.CharField(max_length=255)
@@ -70,6 +83,9 @@ class Page(BaseModel):
     is_workspace_wiki = models.BooleanField(default=False)
     wiki_collection = models.ForeignKey(
         WikiCollection, on_delete=models.SET_NULL, null=True, blank=True, related_name="pages"
+    )
+    created_from_template = models.ForeignKey(
+        PageTemplate, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_pages"
     )
     projects = models.ManyToManyField("db.Project", related_name="pages", through="db.ProjectPage")
     moved_to_page = models.UUIDField(null=True, blank=True)

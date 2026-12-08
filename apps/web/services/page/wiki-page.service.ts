@@ -9,7 +9,11 @@ import type { TDocumentPayload, TPage, TPageVersion } from "@plane/types";
 import { APIService } from "@/services/api.service";
 
 export type TWikiPage = TPage & { id: string; can_manage: boolean; collection_id?: string | null };
-export type TWikiPageInput = Partial<TPage> & { collection_id?: string };
+export type TWikiPageInput = Partial<TPage> & {
+  collection_id?: string;
+  template_id?: string;
+  request_id?: string;
+};
 export type TWikiCollection = { id: string; name: string; is_general: boolean; position: number };
 
 export class WikiPageService extends APIService {

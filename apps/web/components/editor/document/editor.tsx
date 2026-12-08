@@ -26,6 +26,7 @@ type DocumentEditorWrapperProps = MakeOptional<
   workspaceSlug: string;
   workspaceId: string;
   projectId?: string;
+  preserveAssets?: boolean;
 } & (
     | {
         editable: false;
@@ -49,6 +50,7 @@ export const DocumentEditor = forwardRef(function DocumentEditor(
     workspaceSlug,
     workspaceId,
     projectId,
+    preserveAssets,
     disabledExtensions: additionalDisabledExtensions = [],
     ...rest
   } = props;
@@ -72,19 +74,21 @@ export const DocumentEditor = forwardRef(function DocumentEditor(
   // editor config
   const { getEditorFileHandlers } = useEditorConfig();
 
+  const fileHandler = getEditorFileHandlers({
+    projectId,
+    uploadFile: editable ? props.uploadFile : async () => "",
+    duplicateFile: editable ? props.duplicateFile : async () => "",
+    workspaceId,
+    workspaceSlug,
+  });
+
   return (
     <DocumentEditorWithRef
       ref={ref}
       disabledExtensions={[...documentEditorExtensions.disabled, ...(additionalDisabledExtensions ?? [])]}
       editable={editable}
       flaggedExtensions={documentEditorExtensions.flagged}
-      fileHandler={getEditorFileHandlers({
-        projectId,
-        uploadFile: editable ? props.uploadFile : async () => "",
-        duplicateFile: editable ? props.duplicateFile : async () => "",
-        workspaceId,
-        workspaceSlug,
-      })}
+      fileHandler={preserveAssets ? { ...fileHandler, delete: async () => {} } : fileHandler}
       getEditorMetaData={getEditorMetaData}
       mentionHandler={{
         searchCallback: async (query) => {

@@ -37,6 +37,7 @@ from plane.app.permissions import allow_permission, ROLE
 from plane.utils.cache import invalidate_cache_directly
 from plane.utils.path_validator import sanitize_filename
 from plane.utils.workspace_wiki import visible_wiki_pages
+from plane.utils.page_templates import template_accessible
 from plane.bgtasks.storage_metadata_task import get_asset_object_metadata
 from plane.throttles.asset import AssetRateThrottle
 
@@ -50,6 +51,9 @@ def can_modify_asset(user, asset):
     any other asset a member, an admin or its uploader. The uploader must still be an
     active member of the asset's project, if it has one.
     """
+    if asset.page_template_id:
+        return template_accessible(user, asset.workspace_id, asset.page_template_id, admin=True)
+
     workspace_role = (
         WorkspaceMember.objects.filter(member=user, workspace_id=asset.workspace_id, is_active=True)
         .values_list("role", flat=True)
@@ -88,6 +92,8 @@ def can_bind_asset(user, workspace_id, entity_id_field, project_id=None):
     a user asset can only be bound to the user. An empty identifier leaves the asset unbound.
     """
     field, entity_id = next(iter(entity_id_field.items()), (None, None))
+    if field == "page_template_id":
+        return bool(entity_id) and project_id is None and template_accessible(user, workspace_id, entity_id, admin=True)
     if not entity_id:
         return True
     if field == "user_id":
@@ -341,6 +347,9 @@ class WorkspaceFileAssetEndpoint(BaseAPIView):
             FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
         ]:
             return {"issue_id": entity_id}
+
+        if entity_type == FileAsset.EntityTypeContext.PAGE_TEMPLATE:
+            return {"page_template_id": entity_id}
 
         # Page Description
         if entity_type == FileAsset.EntityTypeContext.PAGE_DESCRIPTION:
@@ -606,7 +615,7 @@ class WorkspaceFileAssetEndpoint(BaseAPIView):
         # Generate a presigned URL to share an S3 object
         signed_url = storage.generate_presigned_url(
             object_name=asset.asset.name,
-            disposition="inline" if asset.page_id and asset.page.is_workspace_wiki else "attachment",
+            disposition="inline" if asset.page_template_id or (asset.page_id and asset.page.is_workspace_wiki) else "attachment",
             filename=asset.attributes.get("name"),
             content_type=asset.attributes.get("type"),
         )
@@ -879,6 +888,7 @@ class ProjectBulkAssetEndpoint(BaseAPIView):
             Q(issue__isnull=True) | Q(issue__project_id=project_id),
             Q(comment__isnull=True) | Q(comment__project_id=project_id),
             Q(page__isnull=True) | ~Exists(page_links) | Exists(page_links.filter(project_id=project_id)),
+            page_template__isnull=True,
         ).exclude(
             page__is_workspace_wiki=True,
         )
@@ -980,6 +990,9 @@ class DuplicateAssetEndpoint(BaseAPIView):
         ]:
             return {"issue_id": entity_id}
 
+        if entity_type == FileAsset.EntityTypeContext.PAGE_TEMPLATE:
+            return {"page_template_id": entity_id}
+
         # Page Description
         if entity_type == FileAsset.EntityTypeContext.PAGE_DESCRIPTION:
             return {"page_id": entity_id}
@@ -1043,7 +1056,11 @@ class DuplicateAssetEndpoint(BaseAPIView):
                     {"error": "You don't have access to this project.", "status": False},
                     status=status.HTTP_403_FORBIDDEN,
                 )
-        else:
+        elif entity_type not in (FileAsset.EntityTypeContext.PAGE_TEMPLATE, FileAsset.EntityTypeContext.PAGE_DESCRIPTION):
+            project_id = original_asset.project_id
+        elif entity_type == FileAsset.EntityTypeContext.PAGE_DESCRIPTION and not Page.objects.filter(
+            pk=entity_id, workspace=workspace, is_workspace_wiki=True
+        ).exists():
             project_id = original_asset.project_id
 
         sanitized_name = sanitize_filename(original_asset.attributes.get("name")) or "unnamed"
@@ -1071,7 +1088,9 @@ class DuplicateAssetEndpoint(BaseAPIView):
             storage_metadata=original_asset.storage_metadata,
             **entity_id_fields,
         )
-        storage.copy_object(original_asset.asset, destination_key)
+        if not storage.copy_object(original_asset.asset, destination_key):
+            duplicated_asset.delete()
+            return Response({"error": "Could not copy the asset."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         # Update the is_uploaded field for all newly created assets
         FileAsset.objects.filter(id=duplicated_asset.id).update(is_uploaded=True)
 

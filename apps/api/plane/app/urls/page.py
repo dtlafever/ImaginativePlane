@@ -14,6 +14,7 @@ from plane.app.views import (
     PageLiveAccessEndpoint,
 )
 
+from plane.app.views.page.template import PageTemplateEndpoint, PageTemplatesEndpoint
 from plane.app.views.page.wiki import (
     WikiPageDescriptionEndpoint,
     WikiPageEndpoint,
@@ -28,6 +29,22 @@ from plane.app.views.page.wiki_collection import (
 )
 
 urlpatterns = [
+    path("workspaces/<str:slug>/page-templates/", PageTemplatesEndpoint.as_view(), name="workspace-page-templates"),
+    path(
+        "workspaces/<str:slug>/page-templates/<uuid:template_id>/",
+        PageTemplateEndpoint.as_view(),
+        name="workspace-page-template",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/page-templates/",
+        PageTemplatesEndpoint.as_view(),
+        name="project-page-templates",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/page-templates/<uuid:template_id>/",
+        PageTemplateEndpoint.as_view(),
+        name="project-page-template",
+    ),
     path("workspaces/<str:slug>/wiki/collections/", WikiCollectionsEndpoint.as_view(), name="wiki-collections"),
     path(
         "workspaces/<str:slug>/wiki/collections/<uuid:collection_id>/",

@@ -14,6 +14,7 @@ from plane.app.serializers import PageBinaryUpdateSerializer, PageVersionDetailS
 from plane.app.views.base import BaseAPIView
 from plane.bgtasks.page_version_task import save_page_version
 from plane.db.models import Page, PageVersion, Workspace
+from plane.utils.page_templates import instantiate_page_template
 from plane.utils.workspace_wiki import (
     can_manage_wiki_page,
     next_wiki_page_order,
@@ -30,9 +31,20 @@ class WikiPageSerializer(serializers.ModelSerializer):
     class Meta:
         model = Page
         fields = (
-            "id", "name", "owned_by", "access", "workspace", "description_html",
-            "is_locked", "archived_at", "logo_props", "view_props", "can_manage",
-            "created_at", "updated_at", "collection_id",
+            "id",
+            "name",
+            "owned_by",
+            "access",
+            "workspace",
+            "description_html",
+            "is_locked",
+            "archived_at",
+            "logo_props",
+            "view_props",
+            "can_manage",
+            "created_at",
+            "updated_at",
+            "collection_id",
         )
         read_only_fields = ("owned_by", "workspace", "description_html", "is_locked", "archived_at")
 
@@ -59,6 +71,12 @@ class WikiPageEndpoint(BaseAPIView):
     @transaction.atomic
     def post(self, request, slug):
         membership = get_object_or_404(wiki_memberships(request.user), workspace__slug=slug)
+        if "template_id" in request.data:
+            page, created = instantiate_page_template(request.user, membership.workspace_id, request.data)
+            return Response(
+                WikiPageSerializer(page, context={"membership": membership}).data,
+                status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+            )
         serializer = WikiPageSerializer(data=request.data, context={"membership": membership})
         serializer.is_valid(raise_exception=True)
         Workspace.objects.select_for_update().get(pk=membership.workspace_id)
@@ -80,7 +98,8 @@ class WikiPageEndpoint(BaseAPIView):
     def patch(self, request, slug, page_id):
         membership = get_object_or_404(wiki_memberships(request.user), workspace__slug=slug)
         page = get_object_or_404(
-            visible_wiki_pages(request.user, workspace_id=membership.workspace_id).select_for_update(of=("self",)), pk=page_id
+            visible_wiki_pages(request.user, workspace_id=membership.workspace_id).select_for_update(of=("self",)),
+            pk=page_id,
         )
         if page.is_locked or page.archived_at:
             raise PermissionDenied("This page is read-only.")
@@ -96,7 +115,8 @@ class WikiPageEndpoint(BaseAPIView):
     def delete(self, request, slug, page_id):
         membership = get_object_or_404(wiki_memberships(request.user), workspace__slug=slug)
         page = get_object_or_404(
-            visible_wiki_pages(request.user, workspace_id=membership.workspace_id).select_for_update(of=("self",)), pk=page_id
+            visible_wiki_pages(request.user, workspace_id=membership.workspace_id).select_for_update(of=("self",)),
+            pk=page_id,
         )
         if not can_manage_wiki_page(page, membership):
             raise PermissionDenied()
@@ -109,7 +129,8 @@ class WikiPageStateEndpoint(BaseAPIView):
     def post(self, request, slug, page_id, action):
         membership = get_object_or_404(wiki_memberships(request.user), workspace__slug=slug)
         page = get_object_or_404(
-            visible_wiki_pages(request.user, workspace_id=membership.workspace_id).select_for_update(of=("self",)), pk=page_id
+            visible_wiki_pages(request.user, workspace_id=membership.workspace_id).select_for_update(of=("self",)),
+            pk=page_id,
         )
         if not can_manage_wiki_page(page, membership):
             raise PermissionDenied()

@@ -113,15 +113,16 @@ class WikiPageCollectionEndpoint(BaseAPIView):
         membership = collection_workspace(request.user, slug)
         Workspace.objects.select_for_update().get(pk=membership.workspace_id)
         page = get_object_or_404(
-            visible_wiki_pages(request.user, workspace_id=membership.workspace_id)
-            .select_for_update(of=("self",)),
+            visible_wiki_pages(request.user, workspace_id=membership.workspace_id).select_for_update(of=("self",)),
             pk=page_id,
         )
         if not can_manage_wiki_page(page, membership):
             raise PermissionDenied()
         serializer = MoveWikiPageSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        collection = wiki_page_collection(membership.workspace_id, page.access, serializer.validated_data["collection_id"])
+        collection = wiki_page_collection(
+            membership.workspace_id, page.access, serializer.validated_data["collection_id"]
+        )
         if page.wiki_collection_id != collection.pk:
             Page.objects.filter(pk=page.id).update(
                 wiki_collection=collection, sort_order=next_wiki_page_order(collection)
