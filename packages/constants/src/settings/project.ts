@@ -79,6 +79,13 @@ export const PROJECT_SETTINGS: Record<TProjectSettingsTabs, TProjectSettingsItem
     access: [EUserProjectRoles.ADMIN],
     highlight: (pathname: string, baseUrl: string) => pathname === `${baseUrl}/features/intake/`,
   },
+  "page-templates": {
+    key: "page-templates",
+    i18n_label: "templates.settings.options.page.label",
+    href: "/page-templates",
+    access: [EUserProjectRoles.ADMIN],
+    highlight: (pathname: string, baseUrl: string) => pathname === baseUrl + "/page-templates/",
+  },
   states: {
     key: "states",
     i18n_label: "common.states",
@@ -118,6 +125,7 @@ export const GROUPED_PROJECT_SETTINGS: Record<PROJECT_SETTINGS_CATEGORY, TProjec
     PROJECT_SETTINGS["features_modules"],
     PROJECT_SETTINGS["features_views"],
     PROJECT_SETTINGS["features_pages"],
+    PROJECT_SETTINGS["page-templates"],
     PROJECT_SETTINGS["features_intake"],
   ],
   [PROJECT_SETTINGS_CATEGORY.WORK_STRUCTURE]: [

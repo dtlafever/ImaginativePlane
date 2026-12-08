@@ -105,6 +105,7 @@ export function CreateFromTemplate({ workspaceSlug, projectId, defaultAccess, co
                   <label className="flex flex-col gap-1">
                     Page template
                     <select
+                      aria-label="Page template"
                       className="rounded border border-subtle bg-layer-1 p-2"
                       required
                       value={templateId}
@@ -123,6 +124,7 @@ export function CreateFromTemplate({ workspaceSlug, projectId, defaultAccess, co
                   <label className="flex flex-col gap-1">
                     Access
                     <select
+                      aria-label="Access"
                       className="rounded border border-subtle bg-layer-1 p-2"
                       value={access}
                       disabled={submitting}
@@ -136,6 +138,7 @@ export function CreateFromTemplate({ workspaceSlug, projectId, defaultAccess, co
                     <label className="flex flex-col gap-1">
                       Collection
                       <select
+                        aria-label="Collection"
                         className="rounded border border-subtle bg-layer-1 p-2"
                         value={collectionId || collections.find((collection) => collection.is_general)?.id}
                         disabled={submitting}

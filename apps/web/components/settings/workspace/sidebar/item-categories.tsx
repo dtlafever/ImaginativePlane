@@ -8,10 +8,8 @@ import { observer } from "mobx-react";
 import { usePathname } from "next/navigation";
 import { useParams } from "react-router";
 // plane imports
-import { FileOutline } from "@makeplane/propel/icons";
 import { List } from "@makeplane/propel/components/list";
 import {
-  EUserPermissions,
   EUserPermissionsLevel,
   GROUPED_WORKSPACE_SETTINGS,
   WORKSPACE_SETTINGS_CATEGORIES,
@@ -73,17 +71,6 @@ export const WorkspaceSettingsSidebarItemCategories = observer(function Workspac
           </div>
         );
       })}
-      {allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.WORKSPACE, workspaceSlug) && (
-        <List gap="px" role="toolbar" aria-label="Page templates">
-          <SettingsSidebarItem
-            as="link"
-            href={`/${workspaceSlug}/settings/page-templates/`}
-            isActive={pathname.includes("/page-templates")}
-            icon={FileOutline}
-            label="Page templates"
-          />
-        </List>
-      )}
     </div>
   );
 });

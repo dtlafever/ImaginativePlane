@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+from base64 import b64decode
 from io import BytesIO
 from unittest.mock import patch
 from uuid import uuid4
@@ -108,7 +109,7 @@ def test_apply_workspace_and_project_templates_in_allowed_destinations(session_c
 
 @pytest.mark.contract
 @pytest.mark.django_db
-def test_failed_copy_can_retry_and_assets_follow_private_destination(session_client, workspace):
+def test_failed_copy_can_retry_and_assets_follow_private_destination(session_client, workspace, create_user):
     member, collaborator = wiki_member(workspace)
     template = PageTemplate.objects.create(workspace=workspace, name="Media")
     original = FileAsset.objects.create(
@@ -122,7 +123,8 @@ def test_failed_copy_can_retry_and_assets_follow_private_destination(session_cli
     template.description_html = f'<image-component src="{original.id}"></image-component>'
     template.save()
     storage = S3Storage()
-    assert storage.upload_file(BytesIO(b"Wiki copy rehearsal"), original.asset.name, "image/png")
+    png = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2kAAAAASUVORK5CYII=")
+    assert storage.upload_file(BytesIO(png), original.asset.name, "image/png")
     payload = application(template.id, Page.PRIVATE_ACCESS)
     with patch("plane.utils.page_templates.S3Storage.copy_object", return_value=None):
         failure = collaborator.post(page_url(workspace), payload, format="json")
@@ -141,7 +143,19 @@ def test_failed_copy_can_retry_and_assets_follow_private_destination(session_cli
     assert copied.asset.name != original.asset.name
     assert (
         storage.s3_client.get_object(Bucket=storage.aws_storage_bucket_name, Key=copied.asset.name)["Body"].read()
-        == b"Wiki copy rehearsal"
+        == png
     )
     assert collaborator.get(copied.asset_url).status_code == 302
     assert session_client.get(copied.asset_url).status_code == 403
+
+    project = project_membership(workspace, "MED", admin=create_user, member=member.member)
+    project_page = collaborator.post(
+        project_pages_url(workspace, project), application(template.id, Page.PRIVATE_ACCESS), format="json"
+    )
+    assert project_page.status_code == 201, project_page.data
+    project_asset = FileAsset.objects.get(page_id=project_page.json()["id"], is_uploaded=True)
+    assert project_asset.project_id == project.id
+    assert str(project_asset.id) in project_page.json()["description_html"]
+    assert project_asset.asset.name not in (original.asset.name, copied.asset.name)
+    assert collaborator.get(project_asset.asset_url).status_code == 302
+    assert session_client.get(project_asset.asset_url).status_code == 403
