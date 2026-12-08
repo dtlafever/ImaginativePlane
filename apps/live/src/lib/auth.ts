@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import type { beforeHandleMessagePayload } from "@hocuspocus/server";
 // plane imports
 import type { IncomingHttpHeaders } from "http";
 import type { TUserDetails } from "@plane/editor";
@@ -12,10 +13,10 @@ import { AppError } from "@/lib/errors";
 // services
 import { UserService } from "@/services/user.service";
 // types
-import type { HocusPocusServerContext, TDocumentTypes } from "@/types";
+import type { HocusPocusServerContext, TDocumentTypes, TPageAccess } from "@/types";
 
 // Only user document types may open a socket; any other type is set in-process, never by a client.
-const USER_DOCUMENT_TYPES: ReadonlySet<string> = new Set<TDocumentTypes>(["project_page"]);
+const USER_DOCUMENT_TYPES: ReadonlySet<string> = new Set<TDocumentTypes>(["project_page", "workspace_page"]);
 
 /**
  * Authenticate the user
@@ -75,7 +76,6 @@ export const onAuthenticate = async ({
 
   // set cookie in context, so it can be used throughout the ws connection
   context.cookie = cookie ?? requestParameters.get("cookie") ?? "";
-  context.documentType = documentType as TDocumentTypes;
   context.userId = userId;
   context.workspaceSlug = requestParameters.get("workspaceSlug");
 
@@ -88,7 +88,12 @@ export const onAuthenticate = async ({
   // first loader's fetch checks no one else: every connection must prove its own access to the page. The project
   // comes from the checked page, never from the socket.
   const access = await authorizePage(context, documentName);
+  const authorizedType = access.scope === "workspace" ? "workspace_page" : "project_page";
+  if (documentType !== authorizedType) {
+    throw new AppError("Page scope does not match the connection", { code: "AUTH_PAGE_ACCESS_DENIED" });
+  }
   connectionConfig.readOnly = access.read_only;
+  context.documentType = authorizedType;
   context.projectId = access.project_id;
 
   return authenticated;
@@ -101,8 +106,8 @@ export const onAuthenticate = async ({
 const authorizePage = async (
   context: HocusPocusServerContext,
   pageId: string
-): Promise<{ project_id: string; read_only: boolean }> => {
-  let access: { project_id: string; read_only?: boolean };
+): Promise<TPageAccess & { read_only: boolean }> => {
+  let access: TPageAccess;
   try {
     access = await new UserService().getPageAccess(context.cookie, context.workspaceSlug ?? "", pageId, "view");
   } catch (error) {
@@ -117,7 +122,25 @@ const authorizePage = async (
   if (typeof access.read_only !== "boolean") {
     throw new AppError("Page access unknown", { code: "AUTH_PAGE_ACCESS_UNKNOWN" });
   }
-  return { project_id: access.project_id, read_only: access.read_only };
+  return { ...access, read_only: access.read_only };
+};
+
+// Reject a revoked connection before its updates enter the shared Yjs document. A later
+// authorized user's debounced save must never be able to persist those updates.
+export const beforeHandleWikiMessage = async ({
+  connection,
+  context,
+  documentName,
+}: Pick<beforeHandleMessagePayload, "connection" | "documentName"> & { context: HocusPocusServerContext }) => {
+  if (context.documentType !== "workspace_page") return;
+  try {
+    const access = await authorizePage(context, documentName);
+    if (access.scope !== "workspace") throw new Error("Page is outside the Wiki");
+    connection.readOnly = access.read_only;
+  } catch {
+    // Hocuspocus closes the connection and rejects the message when this hook throws.
+    throw new Error("Wiki page access denied");
+  }
 };
 
 export const handleAuthentication = async ({ cookie, userId }: { cookie: string; userId: string }) => {

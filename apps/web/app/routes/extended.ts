@@ -4,6 +4,18 @@
  * See the LICENSE file for details.
  */
 
+import { layout, route } from "@react-router/dev/routes";
 import type { RouteConfigEntry } from "@react-router/dev/routes";
 
-export const extendedRoutes: RouteConfigEntry[] = [];
+const workspace = "./(all)/[workspaceSlug]";
+
+export const extendedRoutes: RouteConfigEntry[] = [
+  layout("./(all)/layout.tsx", [
+    layout(`${workspace}/layout.tsx`, [
+      layout(`${workspace}/(projects)/layout.tsx`, [
+        route(":workspaceSlug/wiki", `${workspace}/(projects)/wiki/list.tsx`),
+        route(":workspaceSlug/wiki/:pageId", `${workspace}/(projects)/wiki/detail.tsx`),
+      ]),
+    ]),
+  ]),
+];

@@ -94,6 +94,9 @@ class FileAsset(BaseModel):
         if self.entity_type == self.EntityTypeContext.ISSUE_ATTACHMENT:
             return f"/api/assets/v2/workspaces/{self.workspace.slug}/projects/{self.project_id}/issues/{self.issue_id}/attachments/{self.id}/"  # noqa: E501
 
+        if self.page_id and self.page.is_workspace_wiki:
+            return f"/api/assets/v2/workspaces/{self.workspace.slug}/{self.id}/"
+
         if self.entity_type in [
             self.EntityTypeContext.ISSUE_DESCRIPTION,
             self.EntityTypeContext.COMMENT_DESCRIPTION,
@@ -128,6 +131,12 @@ class FileAsset(BaseModel):
             self.EntityTypeContext.DRAFT_ISSUE_DESCRIPTION,
         ):
             return self.created_by_id == user.id
+
+        if self.page_id and self.page.is_workspace_wiki:
+            # Import locally because this shared policy uses the registered Django models.
+            from plane.utils.workspace_wiki import visible_wiki_pages
+
+            return visible_wiki_pages(user, workspace_id=self.workspace_id, pk=self.page_id).exists()
 
         # One query: the owning entity's project and, for a guest, the issue's creator.
         # Joins rather than Issue.objects, so archived and draft issues still resolve.

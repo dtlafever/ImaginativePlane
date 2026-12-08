@@ -50,8 +50,8 @@ export class PdfExportService extends Effect.Service<PdfExportService>()("PdfExp
     /**
      * Determines document type
      */
-    getDocumentType: (_input: PdfExportInput): TDocumentTypes => {
-      return "project_page";
+    getDocumentType: (input: PdfExportInput): TDocumentTypes => {
+      return input.projectId ? "project_page" : "workspace_page";
     },
 
     /**

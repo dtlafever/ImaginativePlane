@@ -8,8 +8,12 @@ import { AppError } from "@/lib/errors";
 import type { HocusPocusServerContext, TDocumentTypes } from "@/types";
 // services
 import { ProjectPageService } from "./project-page.service";
+import { WikiPageService } from "./wiki-page.service";
 
 export const getPageService = (documentType: TDocumentTypes, context: HocusPocusServerContext) => {
+  if (documentType === "workspace_page") {
+    return new WikiPageService(context.workspaceSlug, context.cookie);
+  }
   if (documentType === "project_page") {
     return new ProjectPageService({
       workspaceSlug: context.workspaceSlug,

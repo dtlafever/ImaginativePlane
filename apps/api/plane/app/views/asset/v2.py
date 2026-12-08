@@ -36,6 +36,7 @@ from plane.settings.storage import S3Storage
 from plane.app.permissions import allow_permission, ROLE
 from plane.utils.cache import invalidate_cache_directly
 from plane.utils.path_validator import sanitize_filename
+from plane.utils.workspace_wiki import visible_wiki_pages
 from plane.bgtasks.storage_metadata_task import get_asset_object_metadata
 from plane.throttles.asset import AssetRateThrottle
 
@@ -95,6 +96,13 @@ def can_bind_asset(user, workspace_id, entity_id_field, project_id=None):
         return DraftIssue.objects.filter(pk=entity_id, workspace_id=workspace_id, created_by=user).exists()
     if field not in ("issue_id", "comment_id", "page_id"):
         return True
+
+    if field == "page_id" and Page.objects.filter(
+        pk=entity_id, workspace_id=workspace_id, is_workspace_wiki=True
+    ).exists():
+        return project_id is None and visible_wiki_pages(
+            user, workspace_id=workspace_id, pk=entity_id, is_locked=False, archived_at__isnull=True
+        ).exists()
 
     model, project = {
         "issue_id": (Issue, "project"),
@@ -455,7 +463,12 @@ class WorkspaceFileAssetEndpoint(BaseAPIView):
             "image/jpg",
             "image/gif",
         ]
-        if type not in allowed_types:
+        wiki_upload = (
+            entity_type == FileAsset.EntityTypeContext.PAGE_DESCRIPTION
+            and entity_identifier
+            and visible_wiki_pages(request.user, workspace__slug=slug, pk=entity_identifier).exists()
+        )
+        if type not in allowed_types and not wiki_upload:
             return Response(
                 {
                     "error": "Invalid file type. Only JPEG, PNG, WebP, JPG and GIF files are allowed.",
@@ -593,8 +606,9 @@ class WorkspaceFileAssetEndpoint(BaseAPIView):
         # Generate a presigned URL to share an S3 object
         signed_url = storage.generate_presigned_url(
             object_name=asset.asset.name,
-            disposition="attachment",
+            disposition="inline" if asset.page_id and asset.page.is_workspace_wiki else "attachment",
             filename=asset.attributes.get("name"),
+            content_type=asset.attributes.get("type"),
         )
         # Redirect to the signed URL
         return HttpResponseRedirect(signed_url)
@@ -865,6 +879,8 @@ class ProjectBulkAssetEndpoint(BaseAPIView):
             Q(issue__isnull=True) | Q(issue__project_id=project_id),
             Q(comment__isnull=True) | Q(comment__project_id=project_id),
             Q(page__isnull=True) | ~Exists(page_links) | Exists(page_links.filter(project_id=project_id)),
+        ).exclude(
+            page__is_workspace_wiki=True,
         )
 
         # Get the first asset

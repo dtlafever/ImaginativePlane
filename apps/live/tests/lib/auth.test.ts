@@ -14,7 +14,7 @@ vi.mock("@/services/user.service", () => ({
   },
 }));
 
-import { onAuthenticate } from "@/lib/auth";
+import { beforeHandleWikiMessage, onAuthenticate } from "@/lib/auth";
 import { AppError } from "@/lib/errors";
 import type { HocusPocusServerContext } from "@/types";
 
@@ -62,7 +62,7 @@ describe("onAuthenticate page authorization", () => {
     await expect(connect().result).rejects.toMatchObject({ code: "AUTH_PAGE_ACCESS_UNKNOWN" });
   });
 
-  it.each(["server_agent", "ai_agent", "sync_agent", "workspace_page", "bogus", null])(
+  it.each(["server_agent", "ai_agent", "sync_agent", "team_page", "bogus", null])(
     "rejects documentType %s before any check",
     async (type) => {
       await expect(connect(PAGE_ID, type).result).rejects.toMatchObject({ code: "AUTH_INVALID_DOCUMENT_TYPE" });
@@ -70,6 +70,26 @@ describe("onAuthenticate page authorization", () => {
       expect(getPageAccess).not.toHaveBeenCalled();
     }
   );
+
+  it("selects the Workspace Wiki adapter from the authorized page scope", async () => {
+    getPageAccess.mockResolvedValue({ scope: "workspace", project_id: null, read_only: false });
+    const { result, context } = connect(PAGE_ID, "workspace_page");
+    await expect(result).resolves.toBeDefined();
+    expect(context).toMatchObject({ documentType: "workspace_page", projectId: null });
+    await expect(connect(PAGE_ID, "project_page").result).rejects.toMatchObject({ code: "AUTH_PAGE_ACCESS_DENIED" });
+  });
+
+  it("blocks updates and reconnects after Wiki access is revoked", async () => {
+    getPageAccess.mockResolvedValue({ scope: "workspace", project_id: null, read_only: false });
+    const { result, context } = connect(PAGE_ID, "workspace_page");
+    await result;
+    getPageAccess.mockRejectedValue(new AppError("Page not found", { statusCode: 404 }));
+    const connection = { readOnly: false } as Parameters<typeof beforeHandleWikiMessage>[0]["connection"];
+    await expect(beforeHandleWikiMessage({ context, documentName: PAGE_ID, connection })).rejects.toThrow(
+      "Wiki page access denied"
+    );
+    await expect(connect(PAGE_ID, "workspace_page").result).rejects.toMatchObject({ code: "AUTH_PAGE_ACCESS_DENIED" });
+  });
 
   it("uses the checked page's project and read-only flag, not the socket's", async () => {
     getPageAccess.mockResolvedValue({ project_id: "real-project", read_only: true });

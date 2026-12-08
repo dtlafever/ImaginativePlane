@@ -5,11 +5,15 @@
  */
 
 import React, { useMemo } from "react";
+import Link from "next/link";
+import { useParams, usePathname } from "next/navigation";
 import { observer } from "mobx-react";
 import { Collapsible } from "@makeplane/propel/components/collapsible";
-import { MoreHorizontalOutline } from "@makeplane/propel/icons";
+import { MoreHorizontalOutline, FileOutline } from "@makeplane/propel/icons";
 // plane imports
 import {
+  EUserPermissions,
+  EUserPermissionsLevel,
   WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS,
   WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS,
   WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS_LINKS,
@@ -18,8 +22,9 @@ import {
 import { useTranslation } from "@plane/i18n";
 // components
 import { ListItem, ListItemLabel } from "@makeplane/propel/components/list";
-import { ListItemButton } from "@makeplane/propel/elements/list";
+import { ListItemButton, ListItemLink } from "@makeplane/propel/elements/list";
 // store hooks
+import { useUserPermissions } from "@/hooks/store/user";
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import useLocalStorage from "@/hooks/use-local-storage";
 import {
@@ -29,6 +34,15 @@ import {
 import { SidebarItemBase } from "./sidebar-item";
 
 export const SidebarMenuItems = observer(function SidebarMenuItems() {
+  const { workspaceSlug = "" } = useParams();
+  const pathname = usePathname();
+  const { allowPermissions } = useUserPermissions();
+  const wikiUrl = `/${workspaceSlug}/wiki`;
+  const canOpenWiki = allowPermissions(
+    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
+    EUserPermissionsLevel.WORKSPACE,
+    workspaceSlug
+  );
   // routers
   const { setValue: toggleWorkspaceMenu, storedValue: isWorkspaceMenuOpen } = useLocalStorage<boolean>(
     "is_workspace_menu_open",
@@ -112,6 +126,18 @@ export const SidebarMenuItems = observer(function SidebarMenuItems() {
             // oxlint-disable-next-line react/no-array-index-key
             <SidebarItemBase key={`static_${_index}`} item={item} />
           ))}
+          {canOpenWiki && (
+            <ListItem density="comfortable">
+              <ListItemLink
+                href={wikiUrl}
+                render={<Link href={wikiUrl} />}
+                aria-current={pathname === wikiUrl || pathname.startsWith(`${wikiUrl}/`) ? "page" : undefined}
+              >
+                <FileOutline className="size-4 shrink-0" />
+                <ListItemLabel>Wiki</ListItemLabel>
+              </ListItemLink>
+            </ListItem>
+          )}
           {sortedNavigationItems.map((item, _index) => (
             // oxlint-disable-next-line react/no-array-index-key
             <SidebarItemBase key={`dynamic_${_index}`} item={item} />

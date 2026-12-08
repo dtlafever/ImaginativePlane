@@ -14,7 +14,48 @@ from plane.app.views import (
     PageLiveAccessEndpoint,
 )
 
+from plane.app.views.page.wiki import (
+    WikiPageDescriptionEndpoint,
+    WikiPageEndpoint,
+    WikiPageStateEndpoint,
+    WikiPageVersionEndpoint,
+)
+
 urlpatterns = [
+    path(
+        "workspaces/<str:slug>/wiki/pages/",
+        WikiPageEndpoint.as_view(http_method_names=["get", "post", "head", "options"]),
+        name="wiki-pages",
+    ),
+    path(
+        "workspaces/<str:slug>/wiki/pages/<uuid:page_id>/",
+        WikiPageEndpoint.as_view(http_method_names=["get", "patch", "delete", "head", "options"]),
+        name="wiki-page",
+    ),
+    path(
+        "workspaces/<str:slug>/wiki/pages/<uuid:page_id>/description/",
+        WikiPageDescriptionEndpoint.as_view(),
+        name="wiki-page-description",
+    ),
+    path(
+        "workspaces/<str:slug>/wiki/pages/<uuid:page_id>/versions/",
+        WikiPageVersionEndpoint.as_view(),
+        name="wiki-page-versions",
+    ),
+    path(
+        "workspaces/<str:slug>/wiki/pages/<uuid:page_id>/versions/<uuid:pk>/",
+        WikiPageVersionEndpoint.as_view(),
+        name="wiki-page-version",
+    ),
+    *[
+        path(
+            f"workspaces/<str:slug>/wiki/pages/<uuid:page_id>/{action}/",
+            WikiPageStateEndpoint.as_view(),
+            {"action": action},
+            name=f"wiki-page-{action}",
+        )
+        for action in ("lock", "unlock", "archive", "restore")
+    ],
     path(
         "workspaces/<str:slug>/projects/<uuid:project_id>/pages-summary/",
         PageViewSet.as_view({"get": "summary"}),

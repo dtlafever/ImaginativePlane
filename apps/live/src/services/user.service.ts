@@ -7,6 +7,7 @@
 // types
 import { logger } from "@plane/logger";
 import type { IUser } from "@plane/types";
+import type { TPageAccess } from "@/types";
 // services
 import { AppError } from "@/lib/errors";
 import { APIService } from "@/services/api.service";
@@ -47,7 +48,7 @@ export class UserService extends APIService {
     workspaceSlug: string,
     pageId: string,
     action: "view" | "edit" = "view"
-  ): Promise<{ project_id: string; read_only?: boolean }> {
+  ): Promise<TPageAccess> {
     if (
       typeof workspaceSlug !== "string" ||
       !WORKSPACE_SLUG_PATTERN.test(workspaceSlug) ||
