@@ -154,18 +154,9 @@ describe.skipIf(!REDIS_URL)("Hocuspocus v3 with Plane's Redis extension and v2 d
       expect(stateless.every((messages) => messages.includes('{"migrationTest":true}'))).toBe(true)
     );
 
-    const direct = await servers[0].openDirectConnection("v2-page", {
-      documentType: "project_page",
-      workspaceSlug: "w",
-      projectId: "p",
-      userId: "u",
-      cookie: "c",
-    });
-    await direct.transact((doc) => {
-      const title = (doc.getXmlFragment("title").get(0) as Y.XmlElement).get(0) as Y.XmlText;
-      title.insert(title.length, " updated");
-    });
-    await direct.disconnect();
+    // Title writes use the authenticated socket's cookie. Direct server transactions have no socket origin.
+    const title = (first.document.getXmlFragment("title").get(0) as Y.XmlElement).get(0) as Y.XmlText;
+    title.insert(title.length, " updated");
     await vi.waitFor(() => expect(second.document.getXmlFragment("title").toJSON()).toContain("updated"));
 
     await disconnectAll("v2-page");

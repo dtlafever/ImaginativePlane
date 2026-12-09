@@ -24,6 +24,7 @@ import { useProject } from "@/hooks/store/use-project";
 // plane web imports
 import { CommonProjectBreadcrumbs } from "@/components/breadcrumbs/common";
 import { useProjectCrumbProps } from "@/components/breadcrumbs/use-project-crumb-props";
+import { CreateFromTemplate } from "@/components/pages/modals/create-from-template";
 import { EPageStoreType, usePageStore } from "@/hooks/store";
 
 export const PagesListHeader = observer(function PagesListHeader() {
@@ -86,6 +87,18 @@ export const PagesListHeader = observer(function PagesListHeader() {
       </Header.LeftItem>
       {canCurrentUserCreatePage && (
         <Header.RightItem>
+          {workspaceSlug && projectId && (
+            <CreateFromTemplate
+              workspaceSlug={workspaceSlug}
+              projectId={projectId}
+              defaultAccess={pageType === "private" ? EPageAccess.PRIVATE : EPageAccess.PUBLIC}
+              onCreate={async (payload) => {
+                const page = await createPage(payload);
+                if (!page?.id) throw new Error("Page creation failed");
+                router.push(`/${workspaceSlug}/projects/${projectId}/pages/${page.id}`);
+              }}
+            />
+          )}
           <Button
             variant="primary"
             size="md"

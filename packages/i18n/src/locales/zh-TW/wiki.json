@@ -86,6 +86,16 @@
     }
   },
   "wiki": {
+    "title": "Wiki",
+    "page_not_found": "找不到 Wiki 頁面。",
+    "page_visibility": "頁面可見範圍",
+    "new_private_page": "新增私人頁面",
+    "new_shared_page": "新增共用頁面",
+    "move_collection_up": "上移",
+    "move_collection_down": "下移",
+    "collection_for_page": "「{name}」所屬的集合",
+    "delete_collection_confirmation": "刪除「{name}」並將其中的頁面移至「{general}」？",
+    "delete_template_confirmation": "刪除範本「{name}」？",
     "upgrade_flow": {
       "title": "升級以解鎖 Wiki",
       "description": "透過 Plane Pro 解鎖公開頁面、版本歷史、共享頁面、即時協作，以及用於 Wiki、公司文件和知識庫的工作區頁面。",

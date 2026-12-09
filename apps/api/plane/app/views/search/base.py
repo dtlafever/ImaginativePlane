@@ -27,6 +27,8 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 
+from plane.utils.workspace_wiki import visible_wiki_pages
+
 # Module imports
 from plane.app.views.base import BaseAPIView
 from plane.app.permissions import ROLE, WorkspaceUserPermission
@@ -214,11 +216,20 @@ class GlobalSearchEndpoint(BaseAPIView):
 
             pages = pages.annotate(project_id=Subquery(project_subquery)).filter(project_id=project_id)
 
-        return (
-            pages.order_by("-created_at")
-            .distinct()
-            .values("name", "id", "project_ids", "project_identifiers", "workspace__slug")
+        project_results = pages.order_by("-created_at").distinct().values(
+            "name", "id", "project_ids", "project_identifiers", "workspace__slug"
         )
+        if workspace_search == "false" and project_id:
+            return project_results
+        wiki_results = (
+            visible_wiki_pages(self.request.user, workspace__slug=slug)
+            .filter(q, archived_at__isnull=True)
+            .values("name", "id", "workspace__slug")
+        )
+        return [
+            *project_results,
+            *({**page, "project_ids": [], "project_identifiers": []} for page in wiki_results),
+        ]
 
     def filter_views(self, query, slug, project_id, workspace_search):
         fields = ["name"]
@@ -580,6 +591,7 @@ class SearchEndpoint(BaseAPIView):
                             "workspace__slug",
                         )[:count]
                     )
+
                     response_data["page"] = list(pages)
             return Response(response_data, status=status.HTTP_200_OK)
 
@@ -790,5 +802,14 @@ class SearchEndpoint(BaseAPIView):
                             "workspace__slug",
                         )[:count]
                     )
-                    response_data["page"] = list(pages)
+                    wiki_pages = (
+                        visible_wiki_pages(self.request.user, workspace__slug=slug)
+                        .filter(q, archived_at__isnull=True)
+                        .values("name", "id", "logo_props", "workspace__slug")[:count]
+                    )
+                    wiki_results = [
+                        {**page, "projects__id": None, "is_workspace_wiki": True}
+                        for page in wiki_pages
+                    ]
+                    response_data["page"] = (wiki_results + list(pages))[:count]
             return Response(response_data, status=status.HTTP_200_OK)

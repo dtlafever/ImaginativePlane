@@ -86,6 +86,16 @@
     }
   },
   "wiki": {
+    "title": "Wiki",
+    "page_not_found": "Сторінку вікі не знайдено.",
+    "page_visibility": "Видимість сторінки",
+    "new_private_page": "Нова приватна сторінка",
+    "new_shared_page": "Нова спільна сторінка",
+    "move_collection_up": "Перемістити вгору",
+    "move_collection_down": "Перемістити вниз",
+    "collection_for_page": "Колекція для сторінки «{name}»",
+    "delete_collection_confirmation": "Видалити колекцію «{name}» та перемістити її сторінки до колекції «{general}»?",
+    "delete_template_confirmation": "Видалити шаблон «{name}»?",
     "upgrade_flow": {
       "title": "Оновіться, щоб розблокувати Wiki",
       "description": "Розблокуйте публічні сторінки, історію версій, спільні сторінки, спільне редагування в реальному часі та сторінки робочого простору для wiki, корпоративних документів і баз знань з Plane Pro.",

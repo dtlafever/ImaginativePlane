@@ -14,8 +14,7 @@ import { getPageName } from "@plane/utils";
 // constants
 // plane web hooks
 import { useAppRouter } from "@/hooks/use-app-router";
-import type { EPageStoreType } from "@/hooks/store";
-import { usePageStore } from "@/hooks/store";
+import { EPageStoreType, usePageStore } from "@/hooks/store";
 // store
 import type { TPageInstance } from "@/store/pages/base-page";
 
@@ -57,7 +56,11 @@ export const DeletePageModal = observer(function DeletePageModal(props: TConfirm
       });
 
       if (routePageId) {
-        router.back();
+        if (storeType === EPageStoreType.WIKI) {
+          router.push(page.getRedirectionLink().replace(/\/[^/]+$/, ""));
+        } else {
+          router.back();
+        }
       }
     } catch {
       setToast({

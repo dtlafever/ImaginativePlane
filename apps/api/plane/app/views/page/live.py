@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from plane.app.permissions import ROLE
 from plane.app.views.base import BaseAPIView
 from plane.db.models import Page, Project, ProjectPage
+from plane.utils.workspace_wiki import visible_wiki_pages
 
 
 class PageLiveAccessEndpoint(BaseAPIView):
@@ -32,7 +33,17 @@ class PageLiveAccessEndpoint(BaseAPIView):
         if action not in ("view", "edit"):
             return Response({"error": "action must be view or edit"}, status=status.HTTP_400_BAD_REQUEST)
 
+        wiki_page = visible_wiki_pages(request.user, workspace__slug=slug, pk=page_id).first()
+        if wiki_page is not None:
+            access = {"scope": "workspace", "project_id": None}
+            if action == "view":
+                access["read_only"] = wiki_page.is_locked or wiki_page.archived_at is not None
+            elif wiki_page.is_locked or wiki_page.archived_at:
+                return Response({"error": "Page is read-only"}, status=status.HTTP_403_FORBIDDEN)
+            return Response(access)
+
         links = ProjectPage.objects.filter(
+            page__is_workspace_wiki=False,
             page_id=page_id,
             workspace__slug=slug,
             deleted_at__isnull=True,

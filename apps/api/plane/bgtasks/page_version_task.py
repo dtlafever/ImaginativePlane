@@ -18,64 +18,40 @@ from plane.utils.exception_logger import log_exception
 
 PAGE_VERSION_TASK_TIMEOUT = 600
 
+def save_page_version(page, user_id):
+    page_version = PageVersion.objects.filter(page=page).order_by("-last_saved_at").first()
+    content = {
+        "description_html": page.description_html,
+        "description_binary": page.description_binary,
+        "description_json": page.description_json,
+        "description_stripped": page.description_stripped,
+    }
+    if (
+        page_version
+        and str(page_version.owned_by_id) == str(user_id)
+        and (timezone.now() - page_version.last_saved_at).total_seconds() <= PAGE_VERSION_TASK_TIMEOUT
+    ):
+        for field, value in content.items():
+            setattr(page_version, field, value)
+        page_version.save(update_fields=[*content, "updated_at"])
+    else:
+        PageVersion.objects.create(
+            page=page, workspace_id=page.workspace_id, owned_by_id=user_id, **content
+        )
+
+    versions = PageVersion.objects.filter(page=page)
+    if versions.count() > 20:
+        versions.order_by("last_saved_at").first().delete()
+
+
 @shared_task
 def track_page_version(page_id, existing_instance, user_id):
     try:
-        # Get the page
         page = Page.objects.get(id=page_id)
-
-        # Get the current instance
-        current_instance = json.loads(existing_instance) if existing_instance is not None else {}
-        sub_pages = {}
-
-
-        # Create a version if description_html is updated
-        if current_instance.get("description_html") != page.description_html:
-            # Fetch the latest page version
-            page_version = PageVersion.objects.filter(page_id=page_id).order_by("-last_saved_at").first()
-
-            # Get the latest page version if it exists and is owned by the user
-            if (
-                page_version
-                and str(page_version.owned_by_id) == str(user_id)
-                and (timezone.now() - page_version.last_saved_at).total_seconds() <= PAGE_VERSION_TASK_TIMEOUT
-            ):
-                page_version.description_html = page.description_html
-                page_version.description_binary = page.description_binary
-                page_version.description_json = page.description
-                page_version.description_stripped = page.description_stripped
-                page_version.sub_pages_data = sub_pages
-                page_version.save(
-                    update_fields=[
-                        "description_html",
-                        "description_binary",
-                        "description_json",
-                        "description_stripped",
-                        "sub_pages_data",
-                        "updated_at"
-                    ]
-                )
-            else:
-                # Create a new page version
-                PageVersion.objects.create(
-                    page_id=page_id,
-                    workspace_id=page.workspace_id,
-                    description_json=page.description,
-                    description_html=page.description_html,
-                    description_binary=page.description_binary,
-                    description_stripped=page.description_stripped,
-                    owned_by_id=user_id,
-                    last_saved_at=timezone.now(),
-                    sub_pages_data=sub_pages,
-                )
-            # If page versions are greater than 20 delete the oldest one
-            if PageVersion.objects.filter(page_id=page_id).count() > 20:
-                # Delete the old page version
-                PageVersion.objects.filter(page_id=page_id).order_by("last_saved_at").first().delete()
-
-        return
+        previous = json.loads(existing_instance) if existing_instance is not None else {}
+        if previous.get("description_html") != page.description_html:
+            save_page_version(page, user_id)
     except Page.DoesNotExist:
         return
     except Exception as e:
         log_exception(e)
-        return

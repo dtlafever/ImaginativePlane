@@ -86,6 +86,16 @@
     }
   },
   "wiki": {
+    "title": "Wiki",
+    "page_not_found": "Страница вики не найдена.",
+    "page_visibility": "Видимость страницы",
+    "new_private_page": "Новая личная страница",
+    "new_shared_page": "Новая общая страница",
+    "move_collection_up": "Переместить вверх",
+    "move_collection_down": "Переместить вниз",
+    "collection_for_page": "Коллекция для страницы «{name}»",
+    "delete_collection_confirmation": "Удалить коллекцию «{name}» и перенести её страницы в «{general}»?",
+    "delete_template_confirmation": "Удалить шаблон «{name}»?",
     "upgrade_flow": {
       "title": "Обновите план, чтобы разблокировать Wiki",
       "description": "Разблокируйте публичные страницы, историю версий, общие страницы, совместную работу в реальном времени и страницы рабочего пространства для wiki, корпоративной документации и баз знаний с Plane Pro.",

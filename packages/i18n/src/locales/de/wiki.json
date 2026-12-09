@@ -86,6 +86,16 @@
     }
   },
   "wiki": {
+    "title": "Wiki",
+    "page_not_found": "Wiki-Seite nicht gefunden.",
+    "page_visibility": "Sichtbarkeit der Seite",
+    "new_private_page": "Neue private Seite",
+    "new_shared_page": "Neue geteilte Seite",
+    "move_collection_up": "Nach oben verschieben",
+    "move_collection_down": "Nach unten verschieben",
+    "collection_for_page": "Sammlung für „{name}“",
+    "delete_collection_confirmation": "„{name}“ löschen und die Seiten nach „{general}“ verschieben?",
+    "delete_template_confirmation": "Vorlage „{name}“ löschen?",
     "upgrade_flow": {
       "title": "Upgrade zum Freischalten von Wiki",
       "description": "Schalten Sie öffentliche Seiten, Versionsverlauf, geteilte Seiten, Echtzeit-Zusammenarbeit und Arbeitsbereichsseiten für Wikis, unternehmensweite Dokumente und Wissensdatenbanken mit Plane Pro frei.",

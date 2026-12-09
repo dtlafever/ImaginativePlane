@@ -40,6 +40,7 @@ class FileAsset(BaseModel):
         ISSUE_DESCRIPTION = "ISSUE_DESCRIPTION"
         COMMENT_DESCRIPTION = "COMMENT_DESCRIPTION"
         PAGE_DESCRIPTION = "PAGE_DESCRIPTION"
+        PAGE_TEMPLATE = "PAGE_TEMPLATE"
         USER_COVER = "USER_COVER"
         USER_AVATAR = "USER_AVATAR"
         WORKSPACE_LOGO = "WORKSPACE_LOGO"
@@ -56,6 +57,9 @@ class FileAsset(BaseModel):
     issue = models.ForeignKey("db.Issue", on_delete=models.CASCADE, null=True, related_name="assets")
     comment = models.ForeignKey("db.IssueComment", on_delete=models.CASCADE, null=True, related_name="assets")
     page = models.ForeignKey("db.Page", on_delete=models.CASCADE, null=True, related_name="assets")
+    page_template = models.ForeignKey(
+        "db.PageTemplate", on_delete=models.CASCADE, null=True, blank=True, related_name="assets"
+    )
     entity_type = models.CharField(max_length=255, null=True, blank=True)
     entity_identifier = models.CharField(max_length=255, null=True, blank=True)
     is_deleted = models.BooleanField(default=False)
@@ -94,6 +98,9 @@ class FileAsset(BaseModel):
         if self.entity_type == self.EntityTypeContext.ISSUE_ATTACHMENT:
             return f"/api/assets/v2/workspaces/{self.workspace.slug}/projects/{self.project_id}/issues/{self.issue_id}/attachments/{self.id}/"  # noqa: E501
 
+        if self.page_template_id or (self.page_id and self.page.is_workspace_wiki):
+            return f"/api/assets/v2/workspaces/{self.workspace.slug}/{self.id}/"
+
         if self.entity_type in [
             self.EntityTypeContext.ISSUE_DESCRIPTION,
             self.EntityTypeContext.COMMENT_DESCRIPTION,
@@ -128,6 +135,20 @@ class FileAsset(BaseModel):
             self.EntityTypeContext.DRAFT_ISSUE_DESCRIPTION,
         ):
             return self.created_by_id == user.id
+
+        if self.page_id and self.page.is_workspace_wiki:
+            # Import locally because this shared policy uses the registered Django models.
+            from plane.utils.workspace_wiki import visible_wiki_pages
+
+            return visible_wiki_pages(user, workspace_id=self.workspace_id, pk=self.page_id).exists()
+
+        if self.page_template_id:
+            from plane.utils.page_templates import template_accessible
+
+            return template_accessible(user, self.workspace_id, self.page_template_id)
+
+        if self.page_id and self.page.access == self.page.PRIVATE_ACCESS and self.page.owned_by_id != user.id:
+            return False
 
         # One query: the owning entity's project and, for a guest, the issue's creator.
         # Joins rather than Issue.objects, so archived and draft issues still resolve.

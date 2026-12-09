@@ -86,6 +86,16 @@
     }
   },
   "wiki": {
+    "title": "Wiki",
+    "page_not_found": "Wiki sayfası bulunamadı.",
+    "page_visibility": "Sayfa görünürlüğü",
+    "new_private_page": "Yeni özel sayfa",
+    "new_shared_page": "Yeni paylaşılan sayfa",
+    "move_collection_up": "Yukarı taşı",
+    "move_collection_down": "Aşağı taşı",
+    "collection_for_page": "“{name}” sayfasının koleksiyonu",
+    "delete_collection_confirmation": "“{name}” silinsin ve sayfaları “{general}” koleksiyonuna taşınsın mı?",
+    "delete_template_confirmation": "“{name}” şablonu silinsin mi?",
     "upgrade_flow": {
       "title": "Wiki'yi açmak için yükseltin",
       "description": "Plane Pro ile genel sayfaları, sürüm geçmişini, paylaşılan sayfaları, gerçek zamanlı işbirliğini ve wiki'ler, şirket içi belgeler ve bilgi tabanları için çalışma alanı sayfalarını açın.",

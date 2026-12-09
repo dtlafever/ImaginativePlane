@@ -47,6 +47,7 @@ from plane.db.models import (
     UserRecentVisit,
 )
 from plane.utils.error_codes import ERROR_CODES
+from plane.utils.page_templates import instantiate_page_template
 from plane.utils.order_queryset import PAGE_ORDER_BY_ALLOWLIST, sanitize_order_by
 
 # Local imports
@@ -143,6 +144,17 @@ class PageViewSet(BaseViewSet):
         )
 
     def create(self, request, slug, project_id):
+        if "template_id" in request.data:
+            project = Project.objects.get(id=project_id, workspace__slug=slug)
+            created_page, created = instantiate_page_template(
+                request.user, project.workspace_id, request.data, project_id
+            )
+            page = self.get_queryset().get(pk=created_page.pk)
+            return Response(
+                PageDetailSerializer(page).data,
+                status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+            )
+
         serializer = PageSerializer(
             data=request.data,
             context={

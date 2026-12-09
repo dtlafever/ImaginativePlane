@@ -63,14 +63,14 @@ export type TBasePagePermissions = {
 export type TBasePageServices = {
   update: (payload: Partial<TPage>) => Promise<Partial<TPage>>;
   updateDescription: (document: TDocumentPayload) => Promise<void>;
-  updateAccess: (payload: Pick<TPage, "access">) => Promise<void>;
+  updateAccess?: (payload: Pick<TPage, "access">) => Promise<void>;
   lock: () => Promise<void>;
   unlock: () => Promise<void>;
   archive: () => Promise<{
     archived_at: string;
   }>;
   restore: () => Promise<void>;
-  duplicate: () => Promise<TPage>;
+  duplicate?: () => Promise<TPage>;
 };
 
 export type TPageInstance = TBasePage &
@@ -332,7 +332,7 @@ export class BasePage extends ExtendedBasePage implements TBasePage {
 
     if (shouldSync) {
       try {
-        await this.services.updateAccess({
+        await this.services.updateAccess?.({
           access: EPageAccess.PUBLIC,
         });
       } catch (error) {
@@ -355,7 +355,7 @@ export class BasePage extends ExtendedBasePage implements TBasePage {
 
     if (shouldSync) {
       try {
-        await this.services.updateAccess({
+        await this.services.updateAccess?.({
           access: EPageAccess.PRIVATE,
         });
       } catch (error) {
@@ -532,7 +532,7 @@ export class BasePage extends ExtendedBasePage implements TBasePage {
   /**
    * @description duplicate the page
    */
-  duplicate = async () => await this.services.duplicate();
+  duplicate = async () => await this.services.duplicate?.();
 
   /**
    * @description mutate multiple properties at once

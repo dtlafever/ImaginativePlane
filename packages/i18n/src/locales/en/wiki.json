@@ -86,6 +86,16 @@
     }
   },
   "wiki": {
+    "title": "Wiki",
+    "page_not_found": "Wiki page not found.",
+    "page_visibility": "Page visibility",
+    "new_private_page": "New private page",
+    "new_shared_page": "New shared page",
+    "move_collection_up": "Move up",
+    "move_collection_down": "Move down",
+    "collection_for_page": "Collection for {name}",
+    "delete_collection_confirmation": "Delete “{name}” and move its pages to {general}?",
+    "delete_template_confirmation": "Delete the template “{name}”?",
     "upgrade_flow": {
       "title": "Upgrade to unlock Wiki",
       "description": "Unlock public pages, version history, shared pages, real-time collaboration, and workspace pages for wikis, company-wide docs, and knowledge bases with Plane Pro.",

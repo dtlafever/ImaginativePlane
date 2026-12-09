@@ -38,8 +38,10 @@ def get_entity_id_field(entity_type, entity_id):
 def extract_asset_ids(html, tag):
     try:
         soup = BeautifulSoup(html, "html.parser")
-        # Only uploaded assets carry a UUID src; external image URLs must not reach id__in
-        return [tag.get("src") for tag in soup.find_all(tag) if tag.get("src") and is_valid_uuid(tag.get("src"))]
+        # Editor uploads use UUIDv4; template attachment copies use UUIDv5.
+        return [
+            src for element in soup.find_all(tag) if (src := element.get("src")) and is_valid_uuid(src, versions=(4, 5))
+        ]
     except Exception as e:
         log_exception(e)
         return []

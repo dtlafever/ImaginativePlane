@@ -86,6 +86,16 @@
     }
   },
   "wiki": {
+    "title": "Wiki",
+    "page_not_found": "Stránka wiki sa nenašla.",
+    "page_visibility": "Viditeľnosť stránky",
+    "new_private_page": "Nová súkromná stránka",
+    "new_shared_page": "Nová zdieľaná stránka",
+    "move_collection_up": "Posunúť nahor",
+    "move_collection_down": "Posunúť nadol",
+    "collection_for_page": "Kolekcia pre stránku „{name}“",
+    "delete_collection_confirmation": "Odstrániť kolekciu „{name}“ a presunúť jej stránky do kolekcie „{general}“?",
+    "delete_template_confirmation": "Odstrániť šablónu „{name}“?",
     "upgrade_flow": {
       "title": "Upgradujte a odomknite Wiki",
       "description": "Odomknite verejné stránky, históriu verzií, zdieľané stránky, spoluprácu v reálnom čase a stránky pracovného priestoru pre wiki, firemnú dokumentáciu a databázy znalostí s Plane Pro.",

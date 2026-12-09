@@ -86,6 +86,16 @@
     }
   },
   "wiki": {
+    "title": "Wiki",
+    "page_not_found": "Không tìm thấy trang wiki.",
+    "page_visibility": "Phạm vi hiển thị của trang",
+    "new_private_page": "Trang riêng tư mới",
+    "new_shared_page": "Trang chia sẻ mới",
+    "move_collection_up": "Di chuyển lên",
+    "move_collection_down": "Di chuyển xuống",
+    "collection_for_page": "Bộ sưu tập của trang “{name}”",
+    "delete_collection_confirmation": "Bạn có muốn xóa “{name}” và chuyển các trang trong đó sang “{general}” không?",
+    "delete_template_confirmation": "Bạn có muốn xóa mẫu “{name}” không?",
     "upgrade_flow": {
       "title": "Nâng cấp để mở khóa Wiki",
       "description": "Mở khóa trang công khai, lịch sử phiên bản, trang được chia sẻ, cộng tác thời gian thực và trang không gian làm việc cho wiki, tài liệu toàn công ty và cơ sở kiến thức với Plane Pro.",

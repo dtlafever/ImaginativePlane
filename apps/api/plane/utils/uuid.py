@@ -7,11 +7,11 @@ import uuid
 import hashlib
 
 
-def is_valid_uuid(uuid_str):
-    """Check if a string is a valid UUID version 4"""
+def is_valid_uuid(uuid_str, *, versions=(4,)):
+    """Check if a string is a valid UUID of an accepted version."""
     try:
         uuid_obj = uuid.UUID(uuid_str)
-        return uuid_obj.version == 4
+        return uuid_obj.version in versions
     except ValueError:
         return False
 

@@ -86,6 +86,16 @@
     }
   },
   "wiki": {
+    "title": "Wiki",
+    "page_not_found": "Pagina del wiki non trovata.",
+    "page_visibility": "Visibilità della pagina",
+    "new_private_page": "Nuova pagina privata",
+    "new_shared_page": "Nuova pagina condivisa",
+    "move_collection_up": "Sposta su",
+    "move_collection_down": "Sposta giù",
+    "collection_for_page": "Raccolta per «{name}»",
+    "delete_collection_confirmation": "Eliminare «{name}» e spostarne le pagine in «{general}»?",
+    "delete_template_confirmation": "Eliminare il modello «{name}»?",
     "upgrade_flow": {
       "title": "Aggiorna per sbloccare il Wiki",
       "description": "Sblocca pagine pubbliche, cronologia delle versioni, pagine condivise, collaborazione in tempo reale e pagine dello spazio di lavoro per wiki, documenti aziendali e basi di conoscenza con Plane Pro.",

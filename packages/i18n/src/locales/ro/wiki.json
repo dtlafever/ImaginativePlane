@@ -86,6 +86,16 @@
     }
   },
   "wiki": {
+    "title": "Wiki",
+    "page_not_found": "Pagina wiki nu a fost găsită.",
+    "page_visibility": "Vizibilitatea paginii",
+    "new_private_page": "Pagină privată nouă",
+    "new_shared_page": "Pagină partajată nouă",
+    "move_collection_up": "Mută în sus",
+    "move_collection_down": "Mută în jos",
+    "collection_for_page": "Colecția pentru „{name}”",
+    "delete_collection_confirmation": "Ștergeți colecția „{name}” și mutați paginile ei în „{general}”?",
+    "delete_template_confirmation": "Ștergeți șablonul „{name}”?",
     "upgrade_flow": {
       "title": "Actualizează pentru a debloca Wiki",
       "description": "Deblochează pagini publice, istoric de versiuni, pagini partajate, colaborare în timp real și pagini ale spațiului de lucru pentru wiki-uri, documente la nivel de companie și baze de cunoștințe cu Plane Pro.",

@@ -86,6 +86,16 @@
     }
   },
   "wiki": {
+    "title": "ვიკი",
+    "page_not_found": "ვიკის გვერდი ვერ მოიძებნა.",
+    "page_visibility": "გვერდის ხილვადობა",
+    "new_private_page": "ახალი პირადი გვერდი",
+    "new_shared_page": "ახალი გაზიარებული გვერდი",
+    "move_collection_up": "ზემოთ გადატანა",
+    "move_collection_down": "ქვემოთ გადატანა",
+    "collection_for_page": "გვერდის „{name}“ კოლექცია",
+    "delete_collection_confirmation": "წაიშალოს „{name}“ და მისი გვერდები გადავიდეს კოლექციაში „{general}“?",
+    "delete_template_confirmation": "წაიშალოს შაბლონი „{name}“?",
     "upgrade_flow": {
       "title": "Upgrade to unlock Wiki",
       "description": "Unlock public pages, version history, shared pages, real-time collaboration, and workspace pages for wikis, company-wide docs, and knowledge bases with Plane Pro.",
