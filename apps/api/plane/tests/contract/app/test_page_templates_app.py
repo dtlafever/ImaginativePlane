@@ -9,6 +9,7 @@ from uuid import uuid4
 
 import pytest
 
+from plane.bgtasks.copy_s3_object import copy_s3_objects_of_description_and_assets
 from plane.db.models import FileAsset, Page, PageTemplate, Project, ProjectMember, ProjectPage
 from rest_framework.exceptions import ValidationError
 
@@ -159,3 +160,21 @@ def test_failed_copy_can_retry_and_assets_follow_private_destination(session_cli
     assert project_asset.asset.name not in (original.asset.name, copied.asset.name)
     assert collaborator.get(project_asset.asset_url).status_code == 302
     assert session_client.get(project_asset.asset_url).status_code == 403
+
+    duplicate_url = f"{project_pages_url(workspace, project)}{project_page.json()['id']}/duplicate/"
+    with (
+        patch("plane.app.views.page.base.page_transaction.delay"),
+        patch(
+            "plane.app.views.page.base.copy_s3_objects_of_description_and_assets.delay",
+            side_effect=copy_s3_objects_of_description_and_assets,
+        ),
+        patch("plane.bgtasks.copy_s3_object.sync_with_external_service", return_value={}),
+    ):
+        duplicate = collaborator.post(duplicate_url, {}, format="json")
+    assert duplicate.status_code == 201, duplicate.data
+    duplicate_asset = FileAsset.objects.get(page_id=duplicate.json()["id"], is_uploaded=True)
+    assert str(duplicate_asset.id) in duplicate.json()["description_html"]
+    assert str(project_asset.id) not in duplicate.json()["description_html"]
+    assert duplicate_asset.asset.name != project_asset.asset.name
+    copied_object = storage.s3_client.get_object(Bucket=storage.aws_storage_bucket_name, Key=duplicate_asset.asset.name)
+    assert copied_object["Body"].read() == png

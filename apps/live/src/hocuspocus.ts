@@ -11,7 +11,7 @@ import { env } from "@/env";
 // extensions
 import { getExtensions } from "@/extensions";
 // lib
-import { beforeHandleWikiMessage, onAuthenticate } from "@/lib/auth";
+import { beforeHandleWikiMessage, guardWikiDelivery, onAuthenticate } from "@/lib/auth";
 import { onStateless } from "@/lib/stateless";
 
 export class HocusPocusServerManager {
@@ -46,6 +46,7 @@ export class HocusPocusServerManager {
       name: this.serverName,
       onAuthenticate,
       beforeHandleMessage: beforeHandleWikiMessage,
+      connected: async (payload) => guardWikiDelivery(payload),
       onStateless,
       extensions: getExtensions(),
       debounce: 10000,

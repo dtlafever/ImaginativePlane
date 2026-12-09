@@ -51,6 +51,11 @@ def can_modify_asset(user, asset):
     any other asset a member, an admin or its uploader. The uploader must still be an
     active member of the asset's project, if it has one.
     """
+    if asset.page_id and asset.page.is_workspace_wiki:
+        return visible_wiki_pages(
+            user, workspace_id=asset.workspace_id, pk=asset.page_id, is_locked=False, archived_at__isnull=True
+        ).exists()
+
     if asset.page_template_id:
         return template_accessible(user, asset.workspace_id, asset.page_template_id, admin=True)
 
@@ -615,7 +620,9 @@ class WorkspaceFileAssetEndpoint(BaseAPIView):
         # Generate a presigned URL to share an S3 object
         signed_url = storage.generate_presigned_url(
             object_name=asset.asset.name,
-            disposition="inline" if asset.page_template_id or (asset.page_id and asset.page.is_workspace_wiki) else "attachment",
+            disposition=(
+                "inline" if asset.page_template_id or (asset.page_id and asset.page.is_workspace_wiki) else "attachment"
+            ),
             filename=asset.attributes.get("name"),
             content_type=asset.attributes.get("type"),
         )
@@ -1056,7 +1063,10 @@ class DuplicateAssetEndpoint(BaseAPIView):
                     {"error": "You don't have access to this project.", "status": False},
                     status=status.HTTP_403_FORBIDDEN,
                 )
-        elif entity_type not in (FileAsset.EntityTypeContext.PAGE_TEMPLATE, FileAsset.EntityTypeContext.PAGE_DESCRIPTION):
+        elif entity_type not in (
+            FileAsset.EntityTypeContext.PAGE_TEMPLATE,
+            FileAsset.EntityTypeContext.PAGE_DESCRIPTION,
+        ):
             project_id = original_asset.project_id
         elif entity_type == FileAsset.EntityTypeContext.PAGE_DESCRIPTION and not Page.objects.filter(
             pk=entity_id, workspace=workspace, is_workspace_wiki=True

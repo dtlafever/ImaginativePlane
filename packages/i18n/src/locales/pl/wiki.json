@@ -86,6 +86,16 @@
     }
   },
   "wiki": {
+    "title": "Wiki",
+    "page_not_found": "Nie znaleziono strony wiki.",
+    "page_visibility": "Widoczność strony",
+    "new_private_page": "Nowa strona prywatna",
+    "new_shared_page": "Nowa strona udostępniona",
+    "move_collection_up": "Przenieś w górę",
+    "move_collection_down": "Przenieś w dół",
+    "collection_for_page": "Kolekcja strony „{name}”",
+    "delete_collection_confirmation": "Usunąć kolekcję „{name}” i przenieść jej strony do kolekcji „{general}”?",
+    "delete_template_confirmation": "Usunąć szablon „{name}”?",
     "upgrade_flow": {
       "title": "Uaktualnij, aby odblokować Wiki",
       "description": "Odblokuj publiczne strony, historię wersji, udostępnione strony, współpracę w czasie rzeczywistym oraz strony przestrzeni roboczej dla wiki, dokumentacji firmowej i baz wiedzy dzięki Plane Pro.",

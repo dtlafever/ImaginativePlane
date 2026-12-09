@@ -16,7 +16,9 @@ import {
   DialogMain,
   DialogTitle,
 } from "@makeplane/propel/components/dialog";
+import { SelectField } from "@makeplane/propel/components/select-field";
 import { EPageAccess } from "@plane/constants";
+import { useTranslation } from "@plane/i18n";
 import type { TTemplatePageInput } from "@/services/page/page-template.service";
 import { PageTemplateService } from "@/services/page/page-template.service";
 import type { TWikiCollection } from "@/services/page/wiki-page.service";
@@ -30,6 +32,7 @@ type Props = {
 };
 
 export function CreateFromTemplate({ workspaceSlug, projectId, defaultAccess, collections, onCreate }: Props) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(false);
@@ -76,7 +79,7 @@ export function CreateFromTemplate({ workspaceSlug, projectId, defaultAccess, co
           setOpen(true);
         }}
       >
-        New from template
+        {t("templates.dropdown.label.page")}
       </Button>
       <Dialog
         open={open}
@@ -88,12 +91,12 @@ export function CreateFromTemplate({ workspaceSlug, projectId, defaultAccess, co
           <DialogMain>
             <DialogHeader>
               <DialogHeading>
-                <DialogTitle>New page from template</DialogTitle>
+                <DialogTitle>{t("templates.dropdown.label.page")}</DialogTitle>
               </DialogHeading>
             </DialogHeader>
             <DialogBody>
-              {loadError && <p role="alert">Could not load templates.</p>}
-              {templates?.length === 0 && <p>No templates available.</p>}
+              {loadError && <p role="alert">{t("something_went_wrong_please_try_again")}</p>}
+              {templates?.length === 0 && <p>{t("templates.empty_state.page.no_templates.title")}</p>}
               {!!templates?.length && (
                 <form
                   className="flex flex-col gap-3"
@@ -102,59 +105,54 @@ export function CreateFromTemplate({ workspaceSlug, projectId, defaultAccess, co
                     void submit();
                   }}
                 >
-                  <label className="flex flex-col gap-1">
-                    Page template
-                    <select
-                      aria-label="Page template"
-                      className="rounded border border-subtle bg-layer-1 p-2"
-                      required
-                      value={templateId}
-                      disabled={submitting}
-                      onChange={(event) => setTemplateId(event.target.value)}
-                    >
-                      <option value="">Select a template</option>
-                      {templates.map((template) => (
-                        <option key={template.id} value={template.id}>
-                          {template.name}
-                          {projectId ? (template.project_id ? " (Project)" : " (Workspace)") : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    Access
-                    <select
-                      aria-label="Access"
-                      className="rounded border border-subtle bg-layer-1 p-2"
-                      value={access}
-                      disabled={submitting}
-                      onChange={(event) => setAccess(Number(event.target.value))}
-                    >
-                      <option value={EPageAccess.PUBLIC}>Shared</option>
-                      <option value={EPageAccess.PRIVATE}>Private</option>
-                    </select>
-                  </label>
+                  <SelectField
+                    size="lg"
+                    label={t("templates.settings.options.page.label")}
+                    placeholder={t("common.select")}
+                    required
+                    value={templateId || null}
+                    disabled={submitting}
+                    onValueChange={(id) => setTemplateId(id ?? "")}
+                    options={templates.map((template) => ({
+                      value: template.id,
+                      label: projectId
+                        ? `${template.name} (${t(template.project_id ? "common.project" : "common.workspace")})`
+                        : template.name,
+                    }))}
+                  />
+                  <SelectField<EPageAccess>
+                    size="lg"
+                    label={t("wiki.page_visibility")}
+                    value={access}
+                    disabled={submitting}
+                    onValueChange={(value) => {
+                      if (value !== null) setAccess(value);
+                    }}
+                    options={[
+                      { value: EPageAccess.PUBLIC, label: t("wiki_collections.predefined.shared") },
+                      { value: EPageAccess.PRIVATE, label: t("wiki_collections.predefined.private") },
+                    ]}
+                  />
                   {collections && access === EPageAccess.PUBLIC && (
-                    <label className="flex flex-col gap-1">
-                      Collection
-                      <select
-                        aria-label="Collection"
-                        className="rounded border border-subtle bg-layer-1 p-2"
-                        value={collectionId || collections.find((collection) => collection.is_general)?.id}
-                        disabled={submitting}
-                        onChange={(event) => setCollectionId(event.target.value)}
-                      >
-                        {collections.map((collection) => (
-                          <option key={collection.id} value={collection.id}>
-                            {collection.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <SelectField
+                      size="lg"
+                      label={t("wiki_collections.fallback_name")}
+                      value={collectionId || collections.find((collection) => collection.is_general)?.id || null}
+                      disabled={submitting}
+                      onValueChange={(id) => setCollectionId(id ?? "")}
+                      options={collections.map(({ id, name, is_general }) => ({
+                        value: id,
+                        label: is_general ? t("wiki_collections.predefined.general") : name,
+                      }))}
+                    />
                   )}
-                  {error && <p role="alert">Could not create the page. Try again.</p>}
+                  {error && <p role="alert">{t("wiki_collections.toasts.create_page_error")}</p>}
                   <Button type="submit" variant="primary" size="sm" stretch="auto" disabled={submitting || !templateId}>
-                    {submitting ? "Creating page" : "Create page"}
+                    {t(
+                      submitting
+                        ? "templates.settings.use_template.button.loading"
+                        : "templates.settings.use_template.button.default"
+                    )}
                   </Button>
                 </form>
               )}

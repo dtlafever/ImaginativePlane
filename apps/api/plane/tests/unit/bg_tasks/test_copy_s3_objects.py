@@ -184,13 +184,15 @@ def test_extract_asset_ids_skips_external_urls():
     """External image srcs used to reach ``FileAsset.objects.filter(id__in=...)`` and
     raise "is not a valid UUID", aborting the whole asset copy on page duplicate."""
     asset_id = str(uuid.uuid4())
+    template_copy_id = str(uuid.uuid5(uuid.NAMESPACE_URL, "template-copy"))
     html = (
         f'<image-component src="{asset_id}"></image-component>'
+        f'<image-component src="{template_copy_id}"></image-component>'
         '<image-component src="https://media.docs.plane.so/seed_assets/31.png"></image-component>'
         "<image-component></image-component>"
     )
 
-    assert extract_asset_ids(html, "image-component") == [asset_id]
+    assert extract_asset_ids(html, "image-component") == [asset_id, template_copy_id]
 
 
 @pytest.mark.unit

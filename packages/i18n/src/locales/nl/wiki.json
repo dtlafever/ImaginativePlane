@@ -86,6 +86,16 @@
     }
   },
   "wiki": {
+    "title": "Wiki",
+    "page_not_found": "Wikipagina niet gevonden.",
+    "page_visibility": "Zichtbaarheid van de pagina",
+    "new_private_page": "Nieuwe privépagina",
+    "new_shared_page": "Nieuwe gedeelde pagina",
+    "move_collection_up": "Omhoog verplaatsen",
+    "move_collection_down": "Omlaag verplaatsen",
+    "collection_for_page": "Verzameling voor ‘{name}’",
+    "delete_collection_confirmation": "‘{name}’ verwijderen en de bijbehorende pagina’s naar ‘{general}’ verplaatsen?",
+    "delete_template_confirmation": "Sjabloon ‘{name}’ verwijderen?",
     "upgrade_flow": {
       "title": "Upgrade om Wiki te ontgrendelen",
       "description": "Ontgrendel openbare pagina's, versiegeschiedenis, gedeelde pagina's, realtime samenwerking en werkruimtepagina's voor wiki's, bedrijfsbrede documenten en kennisbanken met Plane Pro.",

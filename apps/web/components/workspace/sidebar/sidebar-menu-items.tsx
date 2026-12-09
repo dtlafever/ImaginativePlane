@@ -134,7 +134,7 @@ export const SidebarMenuItems = observer(function SidebarMenuItems() {
                 aria-current={pathname === wikiUrl || pathname.startsWith(`${wikiUrl}/`) ? "page" : undefined}
               >
                 <FileOutline className="size-4 shrink-0" />
-                <ListItemLabel>Wiki</ListItemLabel>
+                <ListItemLabel>{t("wiki.title")}</ListItemLabel>
               </ListItemLink>
             </ListItem>
           )}

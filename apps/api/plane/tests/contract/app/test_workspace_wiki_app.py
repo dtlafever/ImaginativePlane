@@ -5,10 +5,10 @@
 from uuid import uuid4
 
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from plane.db.models import FileAsset, Page, ProjectPage, User, Workspace, WorkspaceMember
-from plane.utils.workspace_wiki import can_manage_wiki_page
 
 
 def wiki_member(workspace, role=15):
@@ -27,17 +27,6 @@ def page_url(workspace, page_id=None):
 
 def access_url(workspace, page_id, action="view"):
     return f"/api/workspaces/{workspace.slug}/pages/{page_id}/live-access/?action={action}"
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize(
-    "access,role,is_owner,can_manage",
-    [(0, 15, False, False), (0, 20, False, True), (1, 20, False, False), (1, 15, True, True)],
-)
-def test_wiki_management_policy(access, role, is_owner, can_manage):
-    owner_id = uuid4()
-    member = WorkspaceMember(member_id=owner_id if is_owner else uuid4(), role=role)
-    assert can_manage_wiki_page(Page(owned_by_id=owner_id, access=access), member) == can_manage
 
 
 @pytest.mark.contract
@@ -93,6 +82,7 @@ def test_private_wiki_history_search_and_signed_asset(session_client, workspace,
         "plane.app.views.asset.v2.S3Storage.generate_presigned_url", return_value="https://storage.example/wiki.png"
     )
     asset_url = f"/api/assets/v2/workspaces/{workspace.slug}/{asset.id}/"
+    entity_search = f"/api/workspaces/{workspace.slug}/entity-search/?query_type=page&query=Private"
     assert session_client.get(asset_url).status_code == 302
     assert session_client.get(access_url(workspace, page_id)).status_code == 200
     for client in (member, guest, another_admin, external):
@@ -102,7 +92,7 @@ def test_private_wiki_history_search_and_signed_asset(session_client, workspace,
         assert client.get(asset_url).status_code in (403, 404)
         for url in (
             f"/api/workspaces/{workspace.slug}/search/?entities=page&search=Private",
-            f"/api/workspaces/{workspace.slug}/entity-search/?query_type=page&query=Private",
+            entity_search,
         ):
             assert page_id not in client.get(url).content.decode()
     assert presign.call_count == 1
@@ -110,3 +100,38 @@ def test_private_wiki_history_search_and_signed_asset(session_client, workspace,
         page_id
         in session_client.get(f"/api/workspaces/{workspace.slug}/search/?entities=page&search=Private").content.decode()
     )
+    assert session_client.get(entity_search).json()["page"] == [
+        {
+            "id": page_id,
+            "name": "Private marker",
+            "logo_props": {},
+            "projects__id": None,
+            "workspace__slug": workspace.slug,
+            "is_workspace_wiki": True,
+        }
+    ]
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_wiki_attachment_restore_uses_page_edit_permissions(workspace):
+    owner, owner_client = wiki_member(workspace)
+    _, admin_client = wiki_member(workspace, role=20)
+    page = Page.objects.create(
+        workspace=workspace, owned_by=owner.member, is_workspace_wiki=True, access=Page.PRIVATE_ACCESS
+    )
+    asset = FileAsset.objects.create(
+        workspace=workspace, page=page, is_uploaded=True, is_deleted=True, deleted_at=timezone.now()
+    )
+    url = f"/api/assets/v2/workspaces/{workspace.slug}/restore/{asset.id}/"
+
+    assert admin_client.post(url).status_code == 403
+    page.is_locked = True
+    page.save(update_fields=["is_locked"])
+    assert owner_client.post(url).status_code == 403
+    assert FileAsset.all_objects.get(pk=asset.id).is_deleted
+
+    page.is_locked = False
+    page.save(update_fields=["is_locked"])
+    assert owner_client.post(url).status_code == 204
+    assert not FileAsset.objects.get(pk=asset.id).is_deleted

@@ -86,6 +86,16 @@
     }
   },
   "wiki": {
+    "title": "Wiki",
+    "page_not_found": "Wikiページが見つかりません。",
+    "page_visibility": "ページの公開範囲",
+    "new_private_page": "新しい非公開ページ",
+    "new_shared_page": "新しい共有ページ",
+    "move_collection_up": "上へ移動",
+    "move_collection_down": "下へ移動",
+    "collection_for_page": "「{name}」のコレクション",
+    "delete_collection_confirmation": "「{name}」を削除し、そのページを「{general}」に移動しますか？",
+    "delete_template_confirmation": "テンプレート「{name}」を削除しますか？",
     "upgrade_flow": {
       "title": "アップグレードしてWikiを利用",
       "description": "Plane Proで、公開ページ、バージョン履歴、共有ページ、リアルタイム共同編集、Wiki・社内ドキュメント・ナレッジベース向けのワークスペースページを利用できます。",

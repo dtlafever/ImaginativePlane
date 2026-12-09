@@ -86,6 +86,16 @@
     }
   },
   "wiki": {
+    "title": "Wiki",
+    "page_not_found": "Halaman wiki tidak ditemukan.",
+    "page_visibility": "Visibilitas halaman",
+    "new_private_page": "Halaman pribadi baru",
+    "new_shared_page": "Halaman bersama baru",
+    "move_collection_up": "Pindahkan ke atas",
+    "move_collection_down": "Pindahkan ke bawah",
+    "collection_for_page": "Koleksi untuk “{name}”",
+    "delete_collection_confirmation": "Hapus “{name}” dan pindahkan halamannya ke “{general}”?",
+    "delete_template_confirmation": "Hapus templat “{name}”?",
     "upgrade_flow": {
       "title": "Tingkatkan untuk membuka Wiki",
       "description": "Buka halaman publik, riwayat versi, halaman yang dibagikan, kolaborasi real-time, dan halaman ruang kerja untuk wiki, dokumen seluruh perusahaan, dan basis pengetahuan dengan Plane Pro.",

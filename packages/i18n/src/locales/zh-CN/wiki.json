@@ -86,6 +86,16 @@
     }
   },
   "wiki": {
+    "title": "Wiki",
+    "page_not_found": "找不到 Wiki 页面。",
+    "page_visibility": "页面可见性",
+    "new_private_page": "新建私有页面",
+    "new_shared_page": "新建共享页面",
+    "move_collection_up": "上移",
+    "move_collection_down": "下移",
+    "collection_for_page": "“{name}”所属的集合",
+    "delete_collection_confirmation": "删除“{name}”并将其页面移至“{general}”？",
+    "delete_template_confirmation": "删除模板“{name}”？",
     "upgrade_flow": {
       "title": "升级以解锁 Wiki",
       "description": "升级到 Plane Pro 以解锁公共页面、版本历史、共享页面、实时协作，以及用于 Wiki、公司内部文档和知识库的工作区页面。",

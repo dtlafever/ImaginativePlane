@@ -86,6 +86,16 @@
     }
   },
   "wiki": {
+    "title": "Wiki",
+    "page_not_found": "Page du wiki introuvable.",
+    "page_visibility": "Visibilité de la page",
+    "new_private_page": "Nouvelle page privée",
+    "new_shared_page": "Nouvelle page partagée",
+    "move_collection_up": "Déplacer vers le haut",
+    "move_collection_down": "Déplacer vers le bas",
+    "collection_for_page": "Collection pour « {name} »",
+    "delete_collection_confirmation": "Supprimer « {name} » et déplacer ses pages dans « {general} » ?",
+    "delete_template_confirmation": "Supprimer le modèle « {name} » ?",
     "upgrade_flow": {
       "title": "Mettez à niveau pour débloquer le Wiki",
       "description": "Débloquez les pages publiques, l’historique des versions, les pages partagées, la collaboration en temps réel et les pages d’espace de travail pour les wikis, la documentation d’entreprise et les bases de connaissances avec Plane Pro.",

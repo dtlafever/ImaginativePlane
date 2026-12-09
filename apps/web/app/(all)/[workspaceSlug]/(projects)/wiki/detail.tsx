@@ -10,9 +10,9 @@ import Link from "next/link";
 import { useParams } from "react-router";
 import useSWR from "swr";
 import { EPageAccess } from "@plane/constants";
+import { useTranslation } from "@plane/i18n";
 import { EFileAssetType } from "@plane/types";
 import type { TWebhookConnectionQueryParams } from "@plane/types";
-import { getPageName } from "@plane/utils";
 import { LogoSpinner } from "@/components/common/logo-spinner";
 import { PageHead } from "@/components/core/page-title";
 import { PageRoot } from "@/components/pages/editor/page-root";
@@ -29,6 +29,7 @@ const workspaceService = new WorkspaceService();
 const storeType = EPageStoreType.WIKI;
 
 export default observer(function WikiDetail() {
+  const { t } = useTranslation();
   const { workspaceSlug = "", pageId = "" } = useParams();
   const { getPageById, createPage, fetchPageDetails } = usePageStore(storeType);
   const { getWorkspaceBySlug } = useWorkspace();
@@ -86,7 +87,7 @@ export default observer(function WikiDetail() {
   if (error)
     return (
       <p className="p-6" role="alert">
-        Wiki page not found.
+        {t("wiki.page_not_found")}
       </p>
     );
   if (!data || !page)
@@ -98,13 +99,17 @@ export default observer(function WikiDetail() {
 
   return (
     <div className="flex size-full flex-col overflow-hidden">
-      <PageHead title={getPageName(page.name)} />
+      <PageHead title={page.name?.trim() || t("wiki_collections.list.untitled")} />
       <header className="flex shrink-0 items-center gap-3 border-b border-subtle px-5 py-2">
         <Link href={wikiUrl} className="text-body-sm-semibold hover:underline">
-          Wiki
+          {t("wiki.title")}
         </Link>
         <span className="text-body-xs-regular text-secondary">
-          {page.access === EPageAccess.PRIVATE ? "Private" : "Shared"}
+          {t(
+            page.access === EPageAccess.PRIVATE
+              ? "wiki_collections.predefined.private"
+              : "wiki_collections.predefined.shared"
+          )}
         </span>
         <div className="ml-auto">
           <PageOptionsDropdown page={page} storeType={storeType} />

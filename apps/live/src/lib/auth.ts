@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { beforeHandleMessagePayload } from "@hocuspocus/server";
+import type { beforeHandleMessagePayload, connectedPayload } from "@hocuspocus/server";
 // plane imports
 import type { IncomingHttpHeaders } from "http";
 import type { TUserDetails } from "@plane/editor";
@@ -125,22 +125,69 @@ const authorizePage = async (
   return { ...access, read_only: access.read_only };
 };
 
-// Reject a revoked connection before its updates enter the shared Yjs document. A later
-// authorized user's debounced save must never be able to persist those updates.
+const authorizeWikiPage = async (context: HocusPocusServerContext, documentName: string) => {
+  try {
+    const access = await authorizePage(context, documentName);
+    if (access.scope !== "workspace") throw new Error("Page is outside the Wiki");
+    return access;
+  } catch {
+    throw new Error("Wiki page access denied");
+  }
+};
+
+// Check edits before they enter the shared state and can be saved by another editor.
 export const beforeHandleWikiMessage = async ({
   connection,
   context,
   documentName,
 }: Pick<beforeHandleMessagePayload, "connection" | "documentName"> & { context: HocusPocusServerContext }) => {
   if (context.documentType !== "workspace_page") return;
-  try {
-    const access = await authorizePage(context, documentName);
-    if (access.scope !== "workspace") throw new Error("Page is outside the Wiki");
-    connection.readOnly = access.read_only;
-  } catch {
-    // Hocuspocus closes the connection and rejects the message when this hook throws.
-    throw new Error("Wiki page access denied");
-  }
+  const access = await authorizeWikiPage(context, documentName);
+  connection.readOnly = access.read_only;
+};
+
+// Hocuspocus broadcasts through Connection.send, including updates from other live replicas.
+export const guardWikiDelivery = ({
+  connection,
+  context,
+  documentName,
+}: Pick<connectedPayload, "connection" | "documentName"> & { context: HocusPocusServerContext }) => {
+  if (context.documentType !== "workspace_page") return;
+
+  const { document } = connection;
+  const send = connection.send.bind(connection);
+  let pending: Uint8Array[] = [];
+  let flushing = false;
+
+  const flush = async () => {
+    flushing = true;
+    try {
+      while (pending.length && document.hasConnection(connection)) {
+        // Check a fixed batch so updates queued during authorization get a fresh check.
+        const batch = pending;
+        pending = [];
+        // oxlint-disable-next-line no-await-in-loop -- Keep each connection's outgoing frames in order.
+        await authorizeWikiPage(context, documentName);
+        if (!document.hasConnection(connection)) return;
+        for (const message of batch) send(message);
+      }
+    } catch {
+      connection.close();
+    } finally {
+      pending = [];
+      flushing = false;
+    }
+  };
+
+  connection.send = (message: Uint8Array) => {
+    if (!document.hasConnection(connection)) {
+      // Hocuspocus removes the connection before sending its close frame.
+      send(message);
+      return;
+    }
+    pending.push(message);
+    if (!flushing) void flush();
+  };
 };
 
 export const handleAuthentication = async ({ cookie, userId }: { cookie: string; userId: string }) => {

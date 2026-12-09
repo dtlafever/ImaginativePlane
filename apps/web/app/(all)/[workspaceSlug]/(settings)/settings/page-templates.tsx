@@ -9,8 +9,10 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import useSWR from "swr";
 import { Button } from "@makeplane/propel/elements/button";
+import { InputField } from "@makeplane/propel/components/input-field";
 import { EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
 import type { EditorRefApi } from "@plane/editor";
+import { useTranslation } from "@plane/i18n";
 import { EFileAssetType } from "@plane/types";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { PageHead } from "@/components/core/page-title";
@@ -26,6 +28,7 @@ import { WorkspaceService } from "@/services/workspace.service";
 const workspaceService = new WorkspaceService();
 
 export default observer(function PageTemplatesSettings() {
+  const { t } = useTranslation();
   const { workspaceSlug = "", projectId } = useParams();
   const { allowPermissions } = useUserPermissions();
   const { getWorkspaceBySlug } = useWorkspace();
@@ -71,14 +74,14 @@ export default observer(function PageTemplatesSettings() {
 
   return (
     <SettingsContentWrapper>
-      <PageHead title="Page templates" />
-      <h1 className="text-heading-lg-semibold mb-5">Page templates</h1>
-      {loadError && <p role="alert">Could not load templates.</p>}
-      {error && <p role="alert">Could not update the template. Try again.</p>}
+      <PageHead title={t("templates.settings.options.page.label")} />
+      <h1 className="text-heading-lg-semibold mb-5">{t("templates.settings.options.page.label")}</h1>
+      {(loadError || error) && <p role="alert">{t("something_went_wrong_please_try_again")}</p>}
       <form
         className="mb-5 flex flex-wrap gap-2"
         onSubmit={(event) => {
           event.preventDefault();
+          if (!newName.trim()) return;
           void run(async () => {
             open(await service.create(newName));
             setNewName("");
@@ -86,17 +89,18 @@ export default observer(function PageTemplatesSettings() {
           });
         }}
       >
-        <input
-          aria-label="New template name"
-          placeholder="Template name"
+        <InputField
+          aria-label={t("templates.settings.form.publish.name.label")}
+          placeholder={t("templates.settings.form.publish.name.label")}
+          size="lg"
+          orientation="vertical"
           maxLength={255}
           required
           value={newName}
           onChange={(event) => setNewName(event.target.value)}
-          className="rounded border border-subtle bg-layer-1 px-3 py-1.5"
         />
-        <Button type="submit" variant="primary" size="sm" stretch="auto" disabled={busy}>
-          Create template
+        <Button type="submit" variant="primary" size="sm" stretch="auto" disabled={busy || !newName.trim()}>
+          {t("templates.settings.create_template.label")}
         </Button>
       </form>
       <ul className="mb-6 flex flex-wrap gap-2">
@@ -118,15 +122,14 @@ export default observer(function PageTemplatesSettings() {
       </ul>
       {activeTemplate && (
         <section className="flex flex-col gap-4 rounded-lg border border-subtle p-4">
-          <label className="flex flex-col gap-1">
-            Template name
-            <input
-              maxLength={255}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              className="rounded border border-subtle bg-layer-1 p-2"
-            />
-          </label>
+          <InputField
+            label={t("templates.settings.form.publish.name.label")}
+            size="lg"
+            orientation="vertical"
+            maxLength={255}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
           <DocumentEditor
             key={activeTemplate.id}
             id={activeTemplate.id}
@@ -176,7 +179,7 @@ export default observer(function PageTemplatesSettings() {
                 })
               }
             >
-              Save template
+              {t("common.save_changes")}
             </Button>
             <Button
               variant="ghost"
@@ -184,7 +187,7 @@ export default observer(function PageTemplatesSettings() {
               stretch="auto"
               disabled={busy}
               onClick={() => {
-                if (window.confirm(`Delete template "${activeTemplate.name}"?`)) {
+                if (window.confirm(t("wiki.delete_template_confirmation", { name: activeTemplate.name }))) {
                   void run(async () => {
                     await service.remove(activeTemplate.id);
                     setActiveTemplate(null);
@@ -193,9 +196,9 @@ export default observer(function PageTemplatesSettings() {
                 }
               }}
             >
-              Delete template
+              {t("templates.delete_confirmation.title")}
             </Button>
-            {saved && <span role="status">Template saved</span>}
+            {saved && <span role="status">{t("templates.toasts.update.success.title")}</span>}
           </div>
         </section>
       )}

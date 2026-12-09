@@ -592,16 +592,7 @@ class SearchEndpoint(BaseAPIView):
                         )[:count]
                     )
 
-                    wiki_pages = (
-                        visible_wiki_pages(self.request.user, workspace__slug=slug)
-                        .filter(q, archived_at__isnull=True)
-                        .values("name", "id", "logo_props", "workspace__slug")[:count]
-                    )
-                    wiki_results = [
-                        {**page, "projects__id": None, "is_workspace_wiki": True}
-                        for page in wiki_pages
-                    ]
-                    response_data["page"] = (wiki_results + list(pages))[:count]
+                    response_data["page"] = list(pages)
             return Response(response_data, status=status.HTTP_200_OK)
 
         else:
@@ -811,5 +802,14 @@ class SearchEndpoint(BaseAPIView):
                             "workspace__slug",
                         )[:count]
                     )
-                    response_data["page"] = list(pages)
+                    wiki_pages = (
+                        visible_wiki_pages(self.request.user, workspace__slug=slug)
+                        .filter(q, archived_at__isnull=True)
+                        .values("name", "id", "logo_props", "workspace__slug")[:count]
+                    )
+                    wiki_results = [
+                        {**page, "projects__id": None, "is_workspace_wiki": True}
+                        for page in wiki_pages
+                    ]
+                    response_data["page"] = (wiki_results + list(pages))[:count]
             return Response(response_data, status=status.HTTP_200_OK)

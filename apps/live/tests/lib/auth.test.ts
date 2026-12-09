@@ -4,7 +4,12 @@
  * See the LICENSE file for details.
  */
 
+import { once } from "node:events";
+import { HocuspocusProvider } from "@hocuspocus/provider";
+import { Hocuspocus } from "@hocuspocus/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { WebSocketServer } from "ws";
+import * as Y from "yjs";
 
 const { currentUser, getPageAccess } = vi.hoisted(() => ({ currentUser: vi.fn(), getPageAccess: vi.fn() }));
 vi.mock("@/services/user.service", () => ({
@@ -14,7 +19,7 @@ vi.mock("@/services/user.service", () => ({
   },
 }));
 
-import { beforeHandleWikiMessage, onAuthenticate } from "@/lib/auth";
+import { beforeHandleWikiMessage, guardWikiDelivery, onAuthenticate } from "@/lib/auth";
 import { AppError } from "@/lib/errors";
 import type { HocusPocusServerContext } from "@/types";
 
@@ -89,6 +94,57 @@ describe("onAuthenticate page authorization", () => {
       "Wiki page access denied"
     );
     await expect(connect(PAGE_ID, "workspace_page").result).rejects.toMatchObject({ code: "AUTH_PAGE_ACCESS_DENIED" });
+  });
+
+  it("stops delivering Wiki edits to an idle connection after revocation", async () => {
+    let revoked = false;
+    currentUser.mockImplementation(async (cookie: string) => ({ id: cookie, display_name: cookie }));
+    getPageAccess.mockImplementation(async (cookie: string) => {
+      if (revoked && cookie === "viewer") throw new AppError("Page not found", { statusCode: 404 });
+      return { scope: "workspace", project_id: null, read_only: false };
+    });
+
+    const server = new Hocuspocus({
+      quiet: true,
+      onAuthenticate,
+      beforeHandleMessage: beforeHandleWikiMessage,
+      connected: async (payload) => guardWikiDelivery(payload),
+    });
+    const socket = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+    socket.on("connection", (ws, request) => server.handleConnection(ws, request));
+    await once(socket, "listening");
+    const { port } = socket.address() as { port: number };
+    const url = `ws://127.0.0.1:${port}?documentType=workspace_page&workspaceSlug=ws`;
+    const connectUser = (id: string, document: Y.Doc) =>
+      new HocuspocusProvider({
+        url,
+        name: PAGE_ID,
+        document,
+        token: JSON.stringify({ id, cookie: id }),
+        awareness: null,
+      });
+
+    const writerDoc = new Y.Doc();
+    const viewerDoc = new Y.Doc();
+    const writer = connectUser("writer", writerDoc);
+    const viewer = connectUser("viewer", viewerDoc);
+    try {
+      await vi.waitFor(() => expect(writer.isSynced && viewer.isSynced).toBe(true));
+      writerDoc.getText().insert(0, "Before revocation");
+      await vi.waitFor(() => expect(viewerDoc.getText().toString()).toBe("Before revocation"));
+
+      revoked = true;
+      writerDoc.getText().insert(0, "After revocation ");
+      await vi.waitFor(() => expect(server.documents.get(PAGE_ID)?.getConnectionsCount()).toBe(1));
+      expect(viewerDoc.getText().toString()).toBe("Before revocation");
+    } finally {
+      writer.destroy();
+      viewer.destroy();
+      writerDoc.destroy();
+      viewerDoc.destroy();
+      for (const client of socket.clients) client.terminate();
+      await new Promise<void>((resolve) => socket.close(() => resolve()));
+    }
   });
 
   it("uses the checked page's project and read-only flag, not the socket's", async () => {
