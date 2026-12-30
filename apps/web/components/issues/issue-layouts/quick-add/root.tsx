@@ -14,9 +14,10 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "@plane/i18n";
 import { AddOutline } from "@makeplane/propel/icons";
 import { setPromiseToast } from "@plane/blocks/toast";
-import type { IProject, TIssue, EIssueLayoutTypes } from "@plane/types";
+import type { EIssueLayoutTypes, IProject, TIssue } from "@plane/types";
 import { cn, createIssuePayload } from "@plane/utils";
-import { WorkItemFields, workItemValidationMessage } from "@/components/issues/work-item-types/field-input";
+import { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
+import { getDefaultCheckboxValues, workItemValidationMessage } from "@/components/issues/work-item-types/field-input";
 import { useWorkItemTypes } from "@/hooks/use-work-item-types";
 // local imports
 import { QuickAddIssueFormRoot } from "./form";
@@ -69,24 +70,21 @@ export const QuickAddIssueRoot = observer(function QuickAddIssueRoot(props: TQui
   const { t } = useTranslation();
   // router
   const { workspaceSlug, projectId } = useParams();
-  const { data: typeSettings } = useWorkItemTypes(workspaceSlug?.toString(), projectId?.toString());
-  const typeId = prePopulatedData?.type_id ?? typeSettings?.types.find((type) => type.is_default)?.id;
-  const fields =
-    typeSettings?.enabled && typeId
-      ? typeSettings.fields.filter((field) => field.is_active && field.type_ids.includes(typeId))
-      : [];
+  const { data: typeSettings, mutate: loadTypeSettings } = useWorkItemTypes(
+    workspaceSlug?.toString(),
+    isEpic ? undefined : projectId?.toString()
+  );
   // propel: toast actions cross the boundary as data, never as JSX
   const buildCreateIssueToastActions = useCreateIssueToastActions();
   // states
   const [isOpen, setIsOpen] = useState(isQuickAddOpen ?? false);
+  const [createModalData, setCreateModalData] = useState<Partial<TIssue>>();
   // form info
   const {
     reset,
     handleSubmit,
     setFocus,
     register,
-    setValue,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<TIssue>({ defaultValues });
 
@@ -109,17 +107,35 @@ export const QuickAddIssueRoot = observer(function QuickAddIssueRoot(props: TQui
     }
   };
 
+  const openQuickAdd = () => handleIsOpen(true);
+
   const onSubmitHandler = async (formData: TIssue) => {
     if (isSubmitting || !workspaceSlug || !projectId) return;
 
-    const payload = createIssuePayload(projectId.toString(), {
-      // oxlint-disable-next-line unicorn/no-useless-fallback-in-spread
-      ...(prePopulatedData ?? {}),
-      ...formData,
-    });
+    const issueData = { ...prePopulatedData, ...formData, project_id: projectId.toString() };
+    if (!isEpic) {
+      const settings = typeSettings ?? (await loadTypeSettings().catch(() => undefined));
+      const typeId = issueData.type_id ?? settings?.types.find((type) => type.is_active && type.is_default)?.id;
+      const fields =
+        settings?.enabled && typeId
+          ? settings.fields.filter((field) => field.is_active && field.type_ids.includes(typeId))
+          : [];
+      // Keep inline add title-only. Collect required custom values in the full create form.
+      if (fields.some((field) => field.is_required && field.kind !== "checkbox")) {
+        setCreateModalData(issueData);
+        return;
+      }
+      const checkboxDefaults = getDefaultCheckboxValues(fields, issueData.custom_field_values);
+      if (Object.keys(checkboxDefaults).length) {
+        issueData.custom_field_values = { ...issueData.custom_field_values, ...checkboxDefaults };
+      }
+    }
 
     if (quickAddCallback) {
-      const quickAddPromise = quickAddCallback(projectId.toString(), { ...payload });
+      const quickAddPromise = quickAddCallback(
+        issueData.project_id,
+        createIssuePayload(issueData.project_id, issueData)
+      );
       setPromiseToast<any>(quickAddPromise, {
         loading: isEpic ? t("epic.adding") : t("issue.adding"),
         success: {
@@ -147,41 +163,29 @@ export const QuickAddIssueRoot = observer(function QuickAddIssueRoot(props: TQui
         errors && errors?.name && errors?.name?.message ? `border-danger-strong bg-danger-subtle` : ``
       )}
     >
-      {isOpen ? (
+      {isOpen && !createModalData && (
+        <QuickAddIssueFormRoot
+          isOpen={isOpen}
+          layout={layout}
+          prePopulatedData={prePopulatedData}
+          projectId={projectId.toString()}
+          hasError={!!errors.name?.message}
+          setFocus={setFocus}
+          register={register}
+          onSubmit={handleSubmit(onSubmitHandler)}
+          onClose={() => handleIsOpen(false)}
+          isEpic={isEpic}
+        />
+      )}
+      {!isOpen && !createModalData && (
         <>
-          <QuickAddIssueFormRoot
-            isOpen={isOpen}
-            layout={layout}
-            prePopulatedData={prePopulatedData}
-            projectId={projectId?.toString()}
-            // oxlint-disable-next-line no-unneeded-ternary
-            hasError={errors && errors?.name && errors?.name?.message ? true : false}
-            setFocus={setFocus}
-            register={register}
-            onSubmit={handleSubmit(onSubmitHandler)}
-            onClose={() => handleIsOpen(false)}
-            isEpic={isEpic}
-          />
-          {fields.length > 0 && (
-            <div className="p-2">
-              <WorkItemFields
-                fields={fields}
-                values={watch("custom_field_values")}
-                onChange={(id, value) =>
-                  setValue("custom_field_values", { ...watch("custom_field_values"), [id]: value })
-                }
-              />
-            </div>
-          )}
-        </>
-      ) : (
-        <>
-          {QuickAddButton && <QuickAddButton isEpic={isEpic} onClick={() => handleIsOpen(true)} />}
+          {QuickAddButton && <QuickAddButton isEpic={isEpic} onClick={openQuickAdd} />}
           {customQuickAddButton && <>{customQuickAddButton}</>}
           {!QuickAddButton && !customQuickAddButton && (
             <button
+              type="button"
               className="flex w-full cursor-pointer items-center gap-2 bg-layer-transparent px-2 py-3 hover:bg-layer-transparent-hover"
-              onClick={() => handleIsOpen(true)}
+              onClick={openQuickAdd}
             >
               <AddOutline className="h-3.5 w-3.5" />
               <span className="text-body-xs-medium">{t(`${isEpic ? "epic.new" : "issue.new"}`)}</span>
@@ -189,6 +193,12 @@ export const QuickAddIssueRoot = observer(function QuickAddIssueRoot(props: TQui
           )}
         </>
       )}
+      <CreateUpdateIssueModal
+        isOpen={!!createModalData}
+        onClose={() => setCreateModalData(undefined)}
+        onSubmit={async () => reset(defaultValues)}
+        data={createModalData}
+      />
     </div>
   );
 });

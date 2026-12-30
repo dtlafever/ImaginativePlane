@@ -6,24 +6,28 @@
 
 import { useState } from "react";
 import { observer } from "mobx-react";
-import { useParams } from "next/navigation";
 import useSWR from "swr";
 import { Button } from "@makeplane/propel/components/button";
+import { WorkItemsOutline } from "@makeplane/propel/icons";
 import { WorkItemTypeSelect } from "@plane/blocks/property-select";
 import { useTranslation } from "@plane/i18n";
 import { setToast } from "@plane/blocks/toast";
 import type { TIssue, TIssueFieldValues } from "@plane/types";
+import { SidebarPropertyListItem } from "@/components/common/layout/sidebar/property-list-item";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useWorkItemTypes } from "@/hooks/use-work-item-types";
 import { workItemTypeService } from "@/services/issue/work-item-type.service";
 import type { IssueTypeSettings } from "@/services/issue/work-item-type.service";
 import {
   displayFieldValue,
+  getDefaultCheckboxValues,
   WorkItemFields,
   workItemValidationMessage,
 } from "@/components/issues/work-item-types/field-input";
 
 export type TIssueTypeSwitcherProps = {
+  workspaceSlug: string;
+  projectId: string;
   issueId: string;
   disabled: boolean;
 };
@@ -51,8 +55,15 @@ function WorkItemTypeDetails({
   const [saving, setSaving] = useState(false);
   const currentType = settings.types.find((type) => type.id === issue.type_id);
   const changedType = typeId !== (issue.type_id ?? "");
+  // Older work items keep their stored type until the user explicitly saves a change.
+  const suggestedType =
+    !typeId && !disabled
+      ? settings.types.find((type) => type.is_default && type.is_active && !type.is_epic)
+      : undefined;
+  const fieldTypeId = typeId || suggestedType?.id;
   const fieldValues = { ...issue.custom_field_values, ...changes };
-  const fields = settings.fields.filter((field) => field.type_ids.includes(typeId));
+  const fields = settings.fields.filter((field) => fieldTypeId && field.type_ids.includes(fieldTypeId));
+  const visibleFields = fields.filter((field) => field.is_active || fieldValues[field.id] != null);
   const { data: details, mutate } = useSWR(
     ["WORK_ITEM_TYPE_DETAILS", slug, projectId, issue.id] as const,
     ([, workspace, project, id]) => workItemTypeService.details(workspace, project, id)
@@ -89,9 +100,11 @@ function WorkItemTypeDetails({
         if (!canSave) return;
         setSaving(true);
         try {
+          const fieldsToDefault = changedType ? fields : fields.filter((field) => field.is_required);
+          const fieldUpdates = { ...changesForType, ...getDefaultCheckboxValues(fieldsToDefault, fieldValues) };
           await save({
             ...(changedType ? { type_id: typeId } : {}),
-            ...(Object.keys(changesForType).length ? { custom_field_values: changesForType } : {}),
+            ...(Object.keys(fieldUpdates).length ? { custom_field_values: fieldUpdates } : {}),
           });
           setChanges({});
           await mutate();
@@ -102,23 +115,20 @@ function WorkItemTypeDetails({
         }
       }}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-body-xs-medium text-secondary">{t("issue.display.properties.issue_type")}</span>
-        <div className="max-w-full min-w-0">
-          <WorkItemTypeSelect
-            types={settings.types}
-            value={typeId}
-            onChange={setTypeId}
-            disabled={disabled || saving}
-            variant="select-ghost-lg"
-          />
-        </div>
+      <SidebarPropertyListItem icon={WorkItemsOutline} label={t("issue.display.properties.issue_type")}>
+        <WorkItemTypeSelect
+          types={settings.types}
+          value={typeId}
+          onChange={setTypeId}
+          disabled={disabled || saving}
+          variant="select-ghost-md"
+        />
         {!changedType && currentType?.is_epic && counts && (
           <span className="text-body-xs-regular text-secondary">
             {counts.completed ?? 0} of {total} children completed
           </span>
         )}
-      </div>
+      </SidebarPropertyListItem>
       {previewing && (
         <p role="status" className="text-body-xs-regular text-secondary">
           Checking type change…
@@ -144,11 +154,15 @@ function WorkItemTypeDetails({
         </div>
       )}
       <WorkItemFields
-        fields={fields.filter((field) => field.is_active || fieldValues[field.id] != null)}
+        fields={visibleFields}
         values={fieldValues}
         disabled={disabled || saving}
         requireValues={hasChanges}
-        onChange={(id, value) => setChanges((previous) => ({ ...previous, [id]: value }))}
+        stacked
+        onChange={(id, value) => {
+          if (suggestedType) setTypeId(suggestedType.id);
+          setChanges((previous) => ({ ...previous, [id]: value }));
+        }}
       />
       {hasChanges && (
         <div className="flex gap-2">
@@ -194,34 +208,32 @@ function WorkItemTypeDetails({
   );
 }
 
-export const IssueTypeSwitcher = observer(function IssueTypeSwitcher({ issueId, disabled }: TIssueTypeSwitcherProps) {
-  const { workspaceSlug } = useParams();
-  const slug = workspaceSlug?.toString();
+export const IssueTypeSwitcher = observer(function IssueTypeSwitcher(props: TIssueTypeSwitcherProps) {
+  const { workspaceSlug, projectId, issueId, disabled } = props;
   const {
     issue: { getIssueById, updateIssue, fetchIssue },
     subIssues: { stateDistributionByIssueId },
   } = useIssueDetail();
   const issue = getIssueById(issueId);
-  const projectId = issue?.project_id;
-  const { data: settings } = useWorkItemTypes(slug, projectId);
+  const { data: settings } = useWorkItemTypes(workspaceSlug, projectId);
   const stateDistribution = stateDistributionByIssueId(issueId);
   const visibleChildCounts =
     stateDistribution &&
     Object.fromEntries(Object.entries(stateDistribution).map(([group, ids]) => [group, ids.length]));
 
-  if (!issue || !projectId || !slug || !settings?.enabled) return null;
+  if (!issue || !settings?.enabled) return null;
   return (
     <WorkItemTypeDetails
       key={`${issueId}:${issue.type_id}`}
       issue={issue}
-      slug={slug}
+      slug={workspaceSlug}
       projectId={projectId}
       settings={settings}
       visibleChildCounts={visibleChildCounts}
       disabled={disabled}
       save={async (payload) => {
-        await updateIssue(slug, projectId, issueId, payload);
-        await fetchIssue(slug, projectId, issueId);
+        await updateIssue(workspaceSlug, projectId, issueId, payload);
+        await fetchIssue(workspaceSlug, projectId, issueId);
       }}
     />
   );

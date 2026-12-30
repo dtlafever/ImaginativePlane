@@ -252,6 +252,7 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
           <div
             className="fixed right-0 z-[5] h-full w-full min-w-[300px] shrink-0 border-l border-subtle bg-surface-1 sm:w-1/2 md:relative md:w-80"
             style={issueDetailSidebarCollapsed ? { right: "-100vw" } : {}}
+            inert={issueDetailSidebarCollapsed}
           >
             <IssueDetailsSidebar
               workspaceSlug={workspaceSlug}

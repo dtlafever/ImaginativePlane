@@ -52,7 +52,7 @@ import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 import { usePlatformOS } from "@/hooks/use-platform-os";
-import { WorkItemFields } from "@/components/issues/work-item-types/field-input";
+import { getDefaultCheckboxValues, WorkItemFields } from "@/components/issues/work-item-types/field-input";
 import { useWorkItemTypes } from "@/hooks/use-work-item-types";
 import { useProjectIssueProperties } from "@/hooks/use-project-issue-properties";
 
@@ -158,11 +158,12 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   const projectId = watch("project_id");
 
   const { data: typeSettings } = useWorkItemTypes(workspaceSlug?.toString(), projectId);
-  const selectedType =
-    watch("type_id") ||
-    (!data?.id || moveToIssue ? typeSettings?.types.find((type) => type.is_default)?.id : undefined);
+  const defaultType = typeSettings?.types.find((type) => type.is_default && type.is_active);
+  const selectedType = watch("type_id") || (!data?.id || moveToIssue ? defaultType?.id : undefined);
+  const suggestedTypeId = !selectedType && !defaultType?.is_epic ? defaultType?.id : undefined;
+  const fieldTypeId = selectedType || suggestedTypeId;
   const customFields =
-    typeSettings?.fields.filter((field) => field.is_active && selectedType && field.type_ids.includes(selectedType)) ??
+    typeSettings?.fields.filter((field) => field.is_active && fieldTypeId && field.type_ids.includes(fieldTypeId)) ??
     [];
 
   const showFieldHistoryNotice =
@@ -245,14 +246,22 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     } else if (!submitData.type_id) {
       delete submitData.type_id;
     }
-    if (submitData.custom_field_values) {
+    const needsFieldDefaults = !data?.id || dirtyFields.type_id;
+    if (needsFieldDefaults || submitData.custom_field_values) {
       const originalValues = data?.custom_field_values;
-      submitData.custom_field_values = Object.fromEntries(
+      const fieldsToDefault = needsFieldDefaults ? customFields : customFields.filter((field) => field.is_required);
+      const fieldValues = {
+        ...formData.custom_field_values,
+        ...getDefaultCheckboxValues(fieldsToDefault, formData.custom_field_values),
+      };
+      const changedValues = Object.fromEntries(
         customFields.flatMap((field) => {
-          const value = formData.custom_field_values?.[field.id];
+          const value = fieldValues[field.id];
           return value !== undefined && (!data?.id || originalValues?.[field.id] !== value) ? [[field.id, value]] : [];
         })
       );
+      if (Object.keys(changedValues).length) submitData.custom_field_values = changedValues;
+      else delete submitData.custom_field_values;
     }
 
     // this condition helps to move the issues from draft to project issues
@@ -295,13 +304,15 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
         isDraft: true,
       });
 
+      const values = getValues("custom_field_values");
+      const fieldValues = { ...values, ...getDefaultCheckboxValues(customFields, values) };
       await moveIssue(workspaceSlug.toString(), data.id, {
         ...data,
         ...getValues(),
         type_id: selectedType,
         custom_field_values: Object.fromEntries(
           customFields.flatMap((field) => {
-            const value = getValues("custom_field_values")?.[field.id];
+            const value = fieldValues[field.id];
             return value === undefined ? [] : [[field.id, value]];
           })
         ),
@@ -442,6 +453,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                       !isDraft && (!data?.id || !!dirtyFields.type_id || !!dirtyFields.custom_field_values)
                     }
                     onChange={(id, value) => {
+                      if (suggestedTypeId) setValue("type_id", suggestedTypeId, { shouldDirty: true });
                       setValue(
                         "custom_field_values",
                         { ...getValues("custom_field_values"), [id]: value },

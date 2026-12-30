@@ -21,7 +21,6 @@ import { useUser } from "@/hooks/store/user";
 import useReloadConfirmations from "@/hooks/use-reload-confirmation";
 // plane web components
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
-import { IssueTypeSwitcher } from "@/components/issues/issue-type-switcher";
 // plane web hooks
 // services
 import { WorkItemVersionService } from "@/services/issue";
@@ -124,8 +123,6 @@ export const PeekOverviewIssueDetails = observer(function PeekOverviewIssueDetai
         issueOperations={issueOperations}
         disabled={disabled || isArchived}
       />
-
-      <IssueTypeSwitcher issueId={issueId} disabled={isArchived || disabled} />
 
       <DescriptionOverflow>
         <DescriptionInput

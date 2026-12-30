@@ -390,7 +390,9 @@ const IssueRowDetails = observer(function IssueRowDetails(props: IssueRowDetails
           .filter((field) => field.is_active)
           .map((field) => (
             <td key={field.id} className="text-sm max-w-72 min-w-32 truncate border-r border-b border-subtle px-3">
-              {displayFieldValue(field, issueDetail.custom_field_values?.[field.id])}
+              {field.kind === "checkbox" && !field.type_ids.includes(issueDetail.type_id ?? "")
+                ? "—"
+                : displayFieldValue(field, issueDetail.custom_field_values?.[field.id])}
             </td>
           ))}
       {/* Config column cell, pinned to the right edge: holds the row's quick actions */}

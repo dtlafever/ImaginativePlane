@@ -4,12 +4,22 @@
  * See the LICENSE file for details.
  */
 
+import { Checkbox } from "@makeplane/propel/components/checkbox";
 import type { TIssueFieldValues } from "@plane/types";
 import type { IssueField } from "@/services/issue/work-item-type.service";
 
 type FieldValue = TIssueFieldValues[string];
 
+export function getDefaultCheckboxValues(fields: IssueField[], values?: TIssueFieldValues): TIssueFieldValues {
+  return Object.fromEntries(
+    fields
+      .filter((field) => field.is_active && field.kind === "checkbox" && values?.[field.id] == null)
+      .map((field) => [field.id, false])
+  );
+}
+
 export function displayFieldValue(field: IssueField, value: FieldValue | undefined) {
+  if (field.kind === "checkbox") return value === true ? "Yes" : "No";
   if (value == null) return "—";
   if (field.kind === "single_select") return field.options.find((option) => option.id === value)?.name ?? "Unavailable";
   if (typeof value === "boolean") return value ? "Yes" : "No";
@@ -33,18 +43,15 @@ export function WorkItemFieldInput({
   const required = requireValue && field.is_required;
   if (field.kind === "checkbox") {
     return (
-      <select
-        className={className}
-        aria-label={field.name}
-        disabled={disabled}
-        required={required}
-        value={value == null ? "" : String(value)}
-        onChange={(event) => onChange(event.target.value ? event.target.value === "true" : null)}
-      >
-        <option value="">Unset</option>
-        <option value="true">Yes</option>
-        <option value="false">No</option>
-      </select>
+      <div className="wrap-anywhere">
+        <Checkbox
+          label={field.is_required ? `${field.name} *` : field.name}
+          aria-label={field.name}
+          checked={value === true}
+          disabled={disabled}
+          onCheckedChange={onChange}
+        />
+      </div>
     );
   }
   if (field.kind === "single_select") {
@@ -104,22 +111,20 @@ export function WorkItemFields({
   onChange,
   disabled,
   requireValues,
+  stacked = false,
 }: {
   fields: IssueField[];
   values?: TIssueFieldValues;
   onChange: (id: string, value: FieldValue) => void;
   disabled?: boolean;
   requireValues?: boolean;
+  stacked?: boolean;
 }) {
   if (!fields.length) return null;
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {fields.map((field) => (
-        <label className="flex min-w-0 flex-col gap-1 text-body-xs-medium text-secondary" key={field.id}>
-          <span className="wrap-anywhere">
-            {field.name}
-            {field.is_required ? " *" : ""}
-          </span>
+    <div className={stacked ? "grid gap-3" : "grid gap-3 sm:grid-cols-2"}>
+      {fields.map((field) => {
+        const input = (
           <WorkItemFieldInput
             field={field}
             value={values?.[field.id]}
@@ -127,8 +132,21 @@ export function WorkItemFields({
             disabled={disabled || !field.is_active}
             requireValue={requireValues}
           />
-        </label>
-      ))}
+        );
+        return field.kind === "checkbox" ? (
+          <div className="min-w-0" key={field.id}>
+            {input}
+          </div>
+        ) : (
+          <label className="flex min-w-0 flex-col gap-1 text-body-xs-medium text-secondary" key={field.id}>
+            <span className="wrap-anywhere">
+              {field.name}
+              {field.is_required ? " *" : ""}
+            </span>
+            {input}
+          </label>
+        );
+      })}
     </div>
   );
 }

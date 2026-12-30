@@ -147,6 +147,39 @@ def test_type_and_parent_validation_through_normal_writes(session_client, create
 
 @pytest.mark.contract
 @pytest.mark.django_db
+def test_assign_type_and_save_single_select_on_existing_untyped_task(session_client, typed_project):
+    project, types, issue = typed_project
+    project_path = project_url(project)
+    field = session_client.post(
+        f"{project_path}issue-fields/",
+        {"name": "Severity", "kind": "single_select", "is_required": True, "type_ids": [types["Task"]]},
+        format="json",
+    )
+    assert field.status_code == 201, field.data
+    field_id = str(field.data["id"])
+    option = session_client.post(f"{project_path}issue-fields/{field_id}/options/", {"name": "High"}, format="json")
+    assert option.status_code == 201, option.data
+    values = {field_id: str(option.data["id"])}
+    issue_url = f"{project_path}issues/{issue.pk}/"
+    initial = session_client.get(issue_url)
+    assert initial.status_code == 200, initial.data
+    assert initial.data["type_id"] is None
+    assert initial.data["custom_field_values"] == {}
+
+    preview = session_client.get(f"{issue_url}type-details/?type_id={types['Task']}")
+    assert preview.status_code == 200, preview.data
+    assert preview.data["retiring_values"] == {}
+
+    updated = session_client.patch(issue_url, {"type_id": types["Task"], "custom_field_values": values}, format="json")
+    assert updated.status_code == 204, updated.data
+    reloaded = session_client.get(issue_url)
+    assert reloaded.status_code == 200, reloaded.data
+    assert str(reloaded.data["type_id"]) == types["Task"]
+    assert reloaded.data["custom_field_values"] == values
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
 def test_custom_fields_round_trip_and_retire(session_client, typed_project):
     project, types, _ = typed_project
     project_path = project_url(project)
@@ -327,6 +360,34 @@ def required_checkbox(session_client, typed_project):
     )
     assert result.status_code == 201, result.data
     return project, types["Task"], str(result.data["id"])
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_title_only_creation_and_unchecked_checkbox_value(session_client, required_checkbox):
+    project, task_id, field_id = required_checkbox
+    project_path = project_url(project)
+    issues_url = f"{project_path}issues/"
+
+    missing_value = session_client.post(issues_url, {"name": "Quick add task"}, format="json")
+    assert missing_value.status_code == 400, missing_value.data
+    assert field_id in missing_value.data["custom_field_values"]
+
+    unchecked = session_client.post(
+        issues_url,
+        {"name": "Quick add task", "custom_field_values": {field_id: False}},
+        format="json",
+    )
+    assert unchecked.status_code == 201, unchecked.data
+    assert str(unchecked.data["type_id"]) == task_id
+    assert unchecked.data["custom_field_values"] == {field_id: False}
+
+    optional = session_client.patch(f"{project_path}issue-fields/{field_id}/", {"is_required": False}, format="json")
+    assert optional.status_code == 200, optional.data
+    title_only = session_client.post(issues_url, {"name": "Title only"}, format="json")
+    assert title_only.status_code == 201, title_only.data
+    assert str(title_only.data["type_id"]) == task_id
+    assert title_only.data["custom_field_values"] == {}
 
 
 @pytest.mark.contract
