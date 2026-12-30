@@ -22,6 +22,14 @@
 - **Testing**: All features require unit tests, use existing test framework per package
 - **Components**: Primitives come from the published `@makeplane/propel` npm package (`@makeplane/propel/components/*`, `elements/*`, `icons`); composite/Plane-specific components live in `@plane/blocks` (`packages/blocks`, subpath imports only, e.g. `@plane/blocks/toast`)
 
+## UI and UX
+
+For user-facing changes, follow the [Plane UI guide](.github/instructions/ui.instructions.md).
+
+- Before coding, inspect the closest existing screen and its components. Match its layout, terminology, control sizes, and interaction patterns. Reuse Plane blocks and Propel primitives.
+- Review the rendered change in its actual context. Check keyboard navigation, narrow layouts, and both themes. Fix any clipping, lost focus, or inconsistent behavior you find.
+- In the handoff, name the pattern you followed, explain intentional differences, and say what you tested. Identify any mock data or unverified flows.
+
 ## Backend dependencies (uv)
 
 `apps/api` dependencies are managed with [uv](https://docs.astral.sh/uv/): declared in `apps/api/pyproject.toml`, pinned in `apps/api/uv.lock` (commit both). Groups: `dev` and `test` (installed by default; they use `psycopg-binary`), `production` (gunicorn + the source-built `psycopg-c`; production image and migration-check only). Lint config lives in `apps/api/ruff.toml`.
