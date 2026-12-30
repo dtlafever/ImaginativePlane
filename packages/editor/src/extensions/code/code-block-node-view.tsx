@@ -4,32 +4,28 @@
  * See the LICENSE file for details.
  */
 
-import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { NodeViewWrapper, NodeViewContent } from "@tiptap/react";
-import ts from "highlight.js/lib/languages/typescript";
-import { common, createLowlight } from "lowlight";
+import type { NodeViewProps } from "@tiptap/react";
+import { NodeViewWrapper, NodeViewContent, useEditorState } from "@tiptap/react";
 import { CopyOutline, TickOutline } from "@makeplane/propel/icons";
 import { useState } from "react";
 // ui
 import { IconButton } from "@makeplane/propel/components/icon-button";
+import { SelectField } from "@makeplane/propel/components/select-field";
+import { codeBlockLanguageOptions, normalizeCodeBlockLanguage, plainTextLanguage } from "./languages";
 // types
 import type { TCodeBlockAttributes } from "./types";
 import { ECodeBlockAttributeNames } from "./types";
 
-// we just have ts support for now
-const lowlight = createLowlight(common);
-lowlight.register("ts", ts);
-
-type Props = {
-  node: ProseMirrorNode;
-};
-
-export function CodeBlockComponent({ node }: Props) {
+export function CodeBlockComponent({ editor, node, updateAttributes }: NodeViewProps) {
   const [copied, setCopied] = useState(false);
-  // derived values
+  const isEditable = useEditorState({ editor, selector: ({ editor: currentEditor }) => currentEditor.isEditable });
   const attrs = node.attrs as TCodeBlockAttributes;
+  const language = normalizeCodeBlockLanguage(attrs[ECodeBlockAttributeNames.LANGUAGE] || plainTextLanguage);
+  const knownLanguage = codeBlockLanguageOptions.find((option) => option.value === language);
+  const currentLanguage = knownLanguage ?? { value: language, label: language };
+  const options = knownLanguage ? codeBlockLanguageOptions : [currentLanguage, ...codeBlockLanguageOptions];
 
-  const copyToClipboard = async (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
+  const copyToClipboard = async () => {
     try {
       await navigator.clipboard.writeText(node.textContent);
       setCopied(true);
@@ -37,23 +33,35 @@ export function CodeBlockComponent({ node }: Props) {
     } catch {
       setCopied(false);
     }
-    e.preventDefault();
-    e.stopPropagation();
   };
 
   return (
-    <NodeViewWrapper key={attrs[ECodeBlockAttributeNames.ID]} className="code-block group/code relative">
-      <div className="pointer-events-none absolute top-2 right-2 z-10 opacity-0 transition-opacity group-focus-within/code:pointer-events-auto group-focus-within/code:opacity-100 group-hover/code:pointer-events-auto group-hover/code:opacity-100">
+    <NodeViewWrapper className="code-block my-2 rounded-lg bg-layer-3 text-primary">
+      <div className="flex items-center justify-between gap-2 px-3 pt-2" contentEditable={false}>
+        {isEditable ? (
+          <SelectField<string>
+            aria-label="Code language"
+            variant="pill"
+            size="sm"
+            options={options}
+            value={language}
+            onValueChange={(value) => {
+              if (value && editor.isEditable) updateAttributes({ language: value });
+            }}
+          />
+        ) : (
+          <span className="text-caption-md-regular text-secondary">{currentLanguage.label}</span>
+        )}
         <IconButton
           aria-label={copied ? "Copied code" : "Copy code"}
           variant="secondary"
-          size="lg"
+          size="sm"
           icon={copied ? <TickOutline className="text-success-primary" /> : <CopyOutline />}
-          onClick={(e) => void copyToClipboard(e)}
+          onClick={() => void copyToClipboard()}
         />
       </div>
 
-      <pre className="my-2 rounded-lg bg-layer-3 p-4 text-primary">
+      <pre className="m-0 px-4 pt-2 pb-4">
         <NodeViewContent<"code"> as="code" className="whitespace-pre-wrap" />
       </pre>
     </NodeViewWrapper>

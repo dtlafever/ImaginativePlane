@@ -4,36 +4,25 @@
  * See the LICENSE file for details.
  */
 
-// TODO: check all the type errors and fix them
-
 import { findChildren } from "@tiptap/core";
 import type { Node as ProsemirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import highlight from "highlight.js/lib/core";
+import type { createLowlight } from "lowlight";
+import { normalizeCodeBlockLanguage } from "./languages";
 
-function parseNodes(nodes: any[], className: string[] = []): { text: string; classes: string[] }[] {
+type Lowlight = ReturnType<typeof createLowlight>;
+type HighlightNodes = ReturnType<Lowlight["highlight"]>["children"];
+
+function parseNodes(nodes: HighlightNodes, classes: string[] = []): { text: string; classes: string[] }[] {
   return nodes.flatMap((node) => {
-    const classes = [...className, ...(node.properties ? node.properties.className : [])];
+    if (node.type === "text") return [{ text: node.value, classes }];
+    if (node.type !== "element") return [];
 
-    if (node.children) {
-      return parseNodes(node.children, classes);
-    }
-
-    return {
-      text: node.value,
-      classes,
-    };
+    const classNames = node.properties.className;
+    const childClasses = Array.isArray(classNames) ? [...classes, ...classNames.map(String)] : classes;
+    return parseNodes(node.children, childClasses);
   });
-}
-
-function getHighlightNodes(result: any) {
-  // `.value` for lowlight v1, `.children` for lowlight v2
-  return result.value || result.children || [];
-}
-
-function registered(aliasOrLanguage: string) {
-  return Boolean(highlight.getLanguage(aliasOrLanguage));
 }
 
 function getDecorations({
@@ -44,25 +33,24 @@ function getDecorations({
 }: {
   doc: ProsemirrorNode;
   name: string;
-  lowlight: any;
+  lowlight: Lowlight;
   defaultLanguage: string | null | undefined;
 }) {
   const decorations: Decoration[] = [];
 
   findChildren(doc, (node) => node.type.name === name).forEach((block) => {
     let from = block.pos + 1;
-    const language = block.node.attrs.language || defaultLanguage;
-    const languages = lowlight.listLanguages();
+    const requestedLanguage = block.node.attrs.language || defaultLanguage;
+    const language = typeof requestedLanguage === "string" ? normalizeCodeBlockLanguage(requestedLanguage) : null;
+    const highlight =
+      language && lowlight.registered(language)
+        ? lowlight.highlight(language, block.node.textContent)
+        : lowlight.highlightAuto(block.node.textContent);
 
-    const nodes =
-      language && (languages.includes(language) || registered(language))
-        ? getHighlightNodes(lowlight.highlight(language, block.node.textContent))
-        : getHighlightNodes(lowlight.highlightAuto(block.node.textContent));
-
-    parseNodes(nodes).forEach((node) => {
+    parseNodes(highlight.children).forEach((node) => {
       const to = from + node.text.length;
 
-      if (node.classes.length) {
+      if (to > from && node.classes.length) {
         const decoration = Decoration.inline(from, to, {
           class: node.classes.join(" "),
         });
@@ -77,23 +65,15 @@ function getDecorations({
   return DecorationSet.create(doc, decorations);
 }
 
-function isFunction(param: () => any) {
-  return typeof param === "function";
-}
-
 export function LowlightPlugin({
   name,
   lowlight,
   defaultLanguage,
 }: {
   name: string;
-  lowlight: any;
+  lowlight: Lowlight;
   defaultLanguage: string | null | undefined;
 }) {
-  if (!["highlight", "highlightAuto", "listLanguages"].every((api) => isFunction(lowlight[api]))) {
-    throw Error("You should provide an instance of lowlight to use the code-block-lowlight extension");
-  }
-
   const lowlightPlugin: Plugin = new Plugin({
     key: new PluginKey("lowlight"),
 
@@ -106,45 +86,20 @@ export function LowlightPlugin({
           defaultLanguage,
         }),
       apply: (transaction, decorationSet, oldState, newState) => {
-        const oldNodeName = oldState.selection.$head.parent.type.name;
-        const newNodeName = newState.selection.$head.parent.type.name;
+        if (!transaction.docChanged) return decorationSet;
+
         const oldNodes = findChildren(oldState.doc, (node) => node.type.name === name);
         const newNodes = findChildren(newState.doc, (node) => node.type.name === name);
-
-        if (
-          transaction.docChanged &&
-          // Apply decorations if:
-          // selection includes named node,
-          ([oldNodeName, newNodeName].includes(name) ||
-            // OR transaction adds/removes named node,
-            newNodes.length !== oldNodes.length ||
-            // OR transaction has changes that completely encapsulate a node
-            // (for example, a transaction that affects the entire document).
-            // Such transactions can happen during collab syncing via y-prosemirror, for example.
-            transaction.steps.some(
-              (step) =>
-                // @ts-expect-error type error
-                step.from !== undefined &&
-                // @ts-expect-error type error
-                step.to !== undefined &&
-                oldNodes.some(
-                  (node) =>
-                    // @ts-expect-error type error
-                    node.pos >= step.from &&
-                    // @ts-expect-error type error
-                    node.pos + node.node.nodeSize <= step.to
-                )
-            ))
-        ) {
-          return getDecorations({
-            doc: transaction.doc,
-            name,
-            lowlight,
-            defaultLanguage,
+        const blocksUnchanged =
+          oldNodes.length === newNodes.length &&
+          oldNodes.every((block, index) => {
+            const position = transaction.mapping.mapResult(block.pos);
+            return !position.deleted && position.pos === newNodes[index].pos && block.node === newNodes[index].node;
           });
-        }
 
-        return decorationSet.map(transaction.mapping, transaction.doc);
+        if (blocksUnchanged) return decorationSet.map(transaction.mapping, transaction.doc);
+
+        return getDecorations({ doc: transaction.doc, name, lowlight, defaultLanguage });
       },
     },
 

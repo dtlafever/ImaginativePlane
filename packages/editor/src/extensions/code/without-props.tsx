@@ -5,13 +5,8 @@
  */
 
 import { Selection } from "@tiptap/pm/state";
-import ts from "highlight.js/lib/languages/typescript";
-import { common, createLowlight } from "lowlight";
 // components
 import { CodeBlockLowlight } from "./code-block-lowlight";
-
-const lowlight = createLowlight(common);
-lowlight.register("ts", ts);
 
 export const CustomCodeBlockExtensionWithoutProps = CodeBlockLowlight.extend({
   addKeyboardShortcuts() {
@@ -115,7 +110,5 @@ export const CustomCodeBlockExtensionWithoutProps = CodeBlockLowlight.extend({
     };
   },
 }).configure({
-  lowlight,
-  defaultLanguage: "plaintext",
   exitOnTripleEnter: false,
 });

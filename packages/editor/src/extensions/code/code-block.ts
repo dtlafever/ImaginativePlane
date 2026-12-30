@@ -8,6 +8,7 @@ import { mergeAttributes, Node, textblockTypeInputRule } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+import { normalizeCodeBlockLanguage } from "./languages";
 
 export type CodeBlockOptions = {
   /**
@@ -46,8 +47,8 @@ declare module "@tiptap/core" {
   }
 }
 
-export const backtickInputRegex = /^```([a-z]+)?[\s\n]$/;
-export const tildeInputRegex = /^~~~([a-z]+)?[\s\n]$/;
+export const backtickInputRegex = /^```([a-z0-9][\w+#.-]*)?\s$/i;
+export const tildeInputRegex = /^~~~([a-z0-9][\w+#.-]*)?\s$/i;
 
 export const CodeBlock = Node.create<CodeBlockOptions>({
   name: CORE_EXTENSIONS.CODE_BLOCK,
@@ -86,7 +87,7 @@ export const CodeBlock = Node.create<CodeBlockOptions>({
             return null;
           }
 
-          return language;
+          return normalizeCodeBlockLanguage(language);
         },
         rendered: false,
       },
@@ -239,14 +240,14 @@ export const CodeBlock = Node.create<CodeBlockOptions>({
         find: backtickInputRegex,
         type: this.type,
         getAttributes: (match) => ({
-          language: match[1],
+          language: match[1] ? normalizeCodeBlockLanguage(match[1]) : null,
         }),
       }),
       textblockTypeInputRule({
         find: tildeInputRegex,
         type: this.type,
         getAttributes: (match) => ({
-          language: match[1],
+          language: match[1] ? normalizeCodeBlockLanguage(match[1]) : null,
         }),
       }),
     ];
@@ -304,7 +305,7 @@ export const CodeBlock = Node.create<CodeBlockOptions>({
               const vscodeData = vscode ? JSON.parse(vscode) : undefined;
               const language = vscodeData?.mode;
 
-              if (vscodeData && language) {
+              if (typeof language === "string" && language) {
                 const { tr } = view.state;
                 const { $from } = tr.selection;
 
@@ -329,7 +330,7 @@ export const CodeBlock = Node.create<CodeBlockOptions>({
 
                 // Create a new code block node with the pasted content
                 const textNode = view.state.schema.text(text.replace(/\r\n?/g, "\n"));
-                const codeBlock = this.type.create({ language }, textNode);
+                const codeBlock = this.type.create({ language: normalizeCodeBlockLanguage(language) }, textNode);
                 if (insertPos <= tr.doc.content.size) {
                   tr.insert(insertPos, codeBlock);
                   view.dispatch(tr);

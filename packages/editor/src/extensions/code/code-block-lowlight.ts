@@ -4,14 +4,14 @@
  * See the LICENSE file for details.
  */
 
-// import CodeBlock, { CodeBlockOptions } from "@tiptap/extension-code-block";
-
+import type { createLowlight } from "lowlight";
 import type { CodeBlockOptions } from "./code-block";
 import { CodeBlock } from "./code-block";
+import { codeBlockLowlight, plainTextLanguage } from "./languages";
 import { LowlightPlugin } from "./lowlight-plugin";
 
 type CodeBlockLowlightOptions = CodeBlockOptions & {
-  lowlight: any;
+  lowlight: ReturnType<typeof createLowlight>;
   defaultLanguage: string | null | undefined;
 };
 
@@ -24,8 +24,8 @@ export const CodeBlockLowlight = CodeBlock.extend<CodeBlockLowlightOptions>({
         exitOnArrowDown: true,
         HTMLAttributes: {},
       }),
-      lowlight: {},
-      defaultLanguage: null,
+      lowlight: codeBlockLowlight,
+      defaultLanguage: plainTextLanguage,
     };
   },
 
