@@ -25,6 +25,7 @@ import {
   DialogMain,
   DialogTitle,
 } from "@makeplane/propel/components/dialog";
+import { WorkItemTypeSelect } from "@plane/blocks/property-select";
 import { setToast } from "@plane/blocks/toast";
 import type { TIssue, TWorkspaceDraftIssue } from "@plane/types";
 // hooks
@@ -163,6 +164,11 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   const customFields =
     typeSettings?.fields.filter((field) => field.is_active && selectedType && field.type_ids.includes(selectedType)) ??
     [];
+
+  const showFieldHistoryNotice =
+    data?.id &&
+    dirtyFields.type_id &&
+    Object.keys(data.custom_field_values ?? {}).some((id) => !customFields.some((field) => field.id === id));
 
   const isDisabled = isSubmitting || isApplyingTemplate;
 
@@ -382,14 +388,25 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
               <DialogHeading>
                 <DialogTitle>{modalTitle}</DialogTitle>
               </DialogHeading>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-x-1">
-                  <IssueProjectSelect
-                    control={control}
-                    disabled={!!data?.id || !!data?.sourceIssueId || isProjectSelectionDisabled}
-                    handleFormChange={handleFormChange}
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <IssueProjectSelect
+                  control={control}
+                  disabled={!!data?.id || !!data?.sourceIssueId || isProjectSelectionDisabled}
+                  handleFormChange={handleFormChange}
+                />
+                {typeSettings?.enabled && (
+                  <WorkItemTypeSelect
+                    types={typeSettings.types}
+                    value={selectedType}
+                    variant="pill-md"
+                    tabIndex={getIndex("type_id")}
+                    disabled={isDisabled}
+                    onChange={(id) => {
+                      setValue("type_id", id, { shouldDirty: true });
+                      handleFormChange();
+                    }}
                   />
-                </div>
+                )}
               </div>
               {watch("parent_id") && selectedParentIssue && (
                 <IssueParentTag
@@ -410,40 +427,13 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
             />
             {/* `-mr-1.5` lets the body reach the title's end edge: the scrollport's x-clip otherwise leaves it a few px short. */}
             <DialogBody tabIndex={0} render={<div className="vertical-scrollbar -mr-1.5 scrollbar-sm" />}>
-              {typeSettings?.enabled && (
+              {typeSettings?.enabled && (customFields.length > 0 || showFieldHistoryNotice) && (
                 <div className="mb-3 space-y-3">
-                  <label className="text-sm flex items-center gap-2">
-                    Work item type
-                    <select
-                      className="rounded border border-subtle bg-surface-1 px-2 py-1"
-                      value={selectedType ?? ""}
-                      disabled={isDisabled}
-                      onChange={(event) => {
-                        setValue("type_id", event.target.value || null, { shouldDirty: true });
-                        handleFormChange();
-                      }}
-                    >
-                      <option value="" disabled>
-                        Unspecified
-                      </option>
-                      {typeSettings.types
-                        .filter((type) => type.is_active || type.id === selectedType)
-                        .map((type) => (
-                          <option key={type.id} value={type.id} disabled={!type.is_active}>
-                            {type.name}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                  {data?.id &&
-                    dirtyFields.type_id &&
-                    Object.keys(data.custom_field_values ?? {}).some(
-                      (id) => !customFields.some((field) => field.id === id)
-                    ) && (
-                      <p className="text-sm text-secondary">
-                        Fields unavailable on the new type will be kept in field history.
-                      </p>
-                    )}
+                  {showFieldHistoryNotice && (
+                    <p role="status" className="text-body-xs-regular text-secondary">
+                      Fields unavailable on the new type will be kept in field history.
+                    </p>
+                  )}
                   <WorkItemFields
                     fields={customFields}
                     values={watch("custom_field_values")}

@@ -81,7 +81,7 @@ export const PROJECT_SETTINGS: Record<TProjectSettingsTabs, TProjectSettingsItem
   },
   "work-item-types": {
     key: "work-item-types",
-    i18n_label: "issue.display.properties.issue_type",
+    i18n_label: "project_settings.work_item_types.heading",
     href: "/work-item-types",
     access: [EUserProjectRoles.ADMIN],
     highlight: (pathname: string, baseUrl: string) => pathname === baseUrl + "/work-item-types/",

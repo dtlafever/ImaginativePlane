@@ -9,13 +9,14 @@ import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 import useSWR from "swr";
 import { Button } from "@makeplane/propel/components/button";
+import { WorkItemTypeSelect } from "@plane/blocks/property-select";
+import { useTranslation } from "@plane/i18n";
 import { setToast } from "@plane/blocks/toast";
 import type { TIssue, TIssueFieldValues } from "@plane/types";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useWorkItemTypes } from "@/hooks/use-work-item-types";
 import { workItemTypeService } from "@/services/issue/work-item-type.service";
 import type { IssueTypeSettings } from "@/services/issue/work-item-type.service";
-import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 import {
   displayFieldValue,
   WorkItemFields,
@@ -44,6 +45,7 @@ function WorkItemTypeDetails({
   disabled: boolean;
   save: (payload: Partial<TIssue>) => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const [typeId, setTypeId] = useState(issue.type_id ?? "");
   const [changes, setChanges] = useState<TIssueFieldValues>({});
   const [saving, setSaving] = useState(false);
@@ -55,7 +57,12 @@ function WorkItemTypeDetails({
     ["WORK_ITEM_TYPE_DETAILS", slug, projectId, issue.id] as const,
     ([, workspace, project, id]) => workItemTypeService.details(workspace, project, id)
   );
-  const { data: conversion, error: conversionError } = useSWR(
+  const {
+    data: conversion,
+    error: conversionError,
+    isValidating: previewing,
+    mutate: retryPreview,
+  } = useSWR(
     changedType && typeId ? (["WORK_ITEM_TYPE_CONVERSION", slug, projectId, issue.id, typeId] as const) : null,
     ([, workspace, project, id, type]) => workItemTypeService.details(workspace, project, id, type)
   );
@@ -65,6 +72,9 @@ function WorkItemTypeDetails({
       return value === undefined ? [] : [[field.id, value]];
     })
   );
+  const hasChanges = changedType || Object.keys(changesForType).length > 0;
+  const canSave =
+    hasChanges && !disabled && !saving && (!changedType || (!!conversion && !conversionError && !previewing));
   const retiringFields = Object.keys(conversion?.retiring_values ?? {}).map(
     (id) => settings.fields.find((field) => field.id === id)?.name ?? id
   );
@@ -73,9 +83,10 @@ function WorkItemTypeDetails({
 
   return (
     <form
-      className="flex flex-col gap-2"
+      className="flex min-w-0 flex-col gap-3"
       onSubmit={async (event) => {
         event.preventDefault();
+        if (!canSave) return;
         setSaving(true);
         try {
           await save({
@@ -92,50 +103,54 @@ function WorkItemTypeDetails({
       }}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <label className="text-sm flex items-center gap-2">
-          Type
-          <select
-            className="rounded border border-subtle bg-surface-1 px-2 py-1"
+        <span className="text-body-xs-medium text-secondary">{t("issue.display.properties.issue_type")}</span>
+        <div className="max-w-full min-w-0">
+          <WorkItemTypeSelect
+            types={settings.types}
             value={typeId}
+            onChange={setTypeId}
             disabled={disabled || saving}
-            onChange={(event) => setTypeId(event.target.value)}
-          >
-            <option value="" disabled>
-              Unspecified
-            </option>
-            {settings.types
-              .filter((option) => option.is_active || option.id === issue.type_id)
-              .map((option) => (
-                <option key={option.id} value={option.id} disabled={!option.is_active}>
-                  {option.name}
-                </option>
-              ))}
-          </select>
-        </label>
-        {currentType?.is_epic && counts && (
-          <span className="text-sm text-secondary">
+            variant="select-ghost-lg"
+          />
+        </div>
+        {!changedType && currentType?.is_epic && counts && (
+          <span className="text-body-xs-regular text-secondary">
             {counts.completed ?? 0} of {total} children completed
           </span>
         )}
       </div>
-      {retiringFields.length > 0 && (
-        <p className="text-sm text-secondary" role="status">
-          Move to field history: {retiringFields.join(", ")}
+      {previewing && (
+        <p role="status" className="text-body-xs-regular text-secondary">
+          Checking type change…
         </p>
       )}
-      {conversionError && (
-        <p className="text-sm text-danger-primary" role="alert">
-          Could not preview this type change.
+      {!previewing && !conversionError && retiringFields.length > 0 && (
+        <p className="text-body-xs-regular text-secondary" role="status">
+          Saving will move{" "}
+          <strong className="font-medium wrap-anywhere text-primary">{retiringFields.join(", ")}</strong> to field
+          history.
         </p>
+      )}
+      {conversionError && !previewing && (
+        <div className="flex flex-wrap items-center gap-2 text-body-xs-regular text-danger-primary" role="alert">
+          Could not preview this type change.
+          <Button
+            size="sm"
+            variant="secondary"
+            stretch="auto"
+            label={t("common.retry")}
+            onClick={() => void retryPreview()}
+          />
+        </div>
       )}
       <WorkItemFields
         fields={fields.filter((field) => field.is_active || fieldValues[field.id] != null)}
         values={fieldValues}
         disabled={disabled || saving}
-        requireValues={changedType || Object.keys(changesForType).length > 0}
+        requireValues={hasChanges}
         onChange={(id, value) => setChanges((previous) => ({ ...previous, [id]: value }))}
       />
-      {(changedType || Object.keys(changesForType).length > 0) && (
+      {hasChanges && (
         <div className="flex gap-2">
           <Button
             stretch="auto"
@@ -143,15 +158,15 @@ function WorkItemTypeDetails({
             variant="primary"
             size="sm"
             loading={saving}
-            disabled={disabled || (changedType && !conversion)}
-            label="Save fields"
+            disabled={!canSave}
+            label={t("save_changes")}
           />
           <Button
             stretch="auto"
             size="sm"
             variant="ghost"
             disabled={saving}
-            label="Cancel"
+            label={t("cancel")}
             onClick={() => {
               setTypeId(issue.type_id ?? "");
               setChanges({});
@@ -160,7 +175,7 @@ function WorkItemTypeDetails({
         </div>
       )}
       {!!details?.retired_values.length && (
-        <details className="text-sm text-secondary">
+        <details className="text-body-xs-regular text-secondary">
           <summary>Field history</summary>
           <ul className="mt-1 space-y-1">
             {details.retired_values.map((entry) => {
@@ -194,25 +209,20 @@ export const IssueTypeSwitcher = observer(function IssueTypeSwitcher({ issueId, 
     stateDistribution &&
     Object.fromEntries(Object.entries(stateDistribution).map(([group, ids]) => [group, ids.length]));
 
-  if (!issue || !projectId) return null;
+  if (!issue || !projectId || !slug || !settings?.enabled) return null;
   return (
-    <div className="flex min-w-0 flex-col items-start gap-2">
-      <IssueIdentifier issueId={issueId} projectId={projectId} size="md" enableClickToCopyIdentifier />
-      {slug && settings?.enabled && (
-        <WorkItemTypeDetails
-          key={`${issueId}:${issue.type_id}`}
-          issue={issue}
-          slug={slug}
-          projectId={projectId}
-          settings={settings}
-          visibleChildCounts={visibleChildCounts}
-          disabled={disabled}
-          save={async (payload) => {
-            await updateIssue(slug, projectId, issueId, payload);
-            await fetchIssue(slug, projectId, issueId);
-          }}
-        />
-      )}
-    </div>
+    <WorkItemTypeDetails
+      key={`${issueId}:${issue.type_id}`}
+      issue={issue}
+      slug={slug}
+      projectId={projectId}
+      settings={settings}
+      visibleChildCounts={visibleChildCounts}
+      disabled={disabled}
+      save={async (payload) => {
+        await updateIssue(slug, projectId, issueId, payload);
+        await fetchIssue(slug, projectId, issueId);
+      }}
+    />
   );
 });

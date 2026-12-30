@@ -7,6 +7,19 @@
 import { useState } from "react";
 import { observer } from "mobx-react";
 import { Button } from "@makeplane/propel/components/button";
+import { Switch } from "@makeplane/propel/components/switch";
+import { Checkbox } from "@makeplane/propel/components/checkbox";
+import { Badge } from "@makeplane/propel/components/badge";
+import { WorkItemsOutline } from "@makeplane/propel/icons";
+import { Breadcrumbs } from "@plane/blocks/breadcrumb";
+import { useTranslation } from "@plane/i18n";
+import { BreadcrumbLink } from "@/components/common/breadcrumb-link";
+import { PageHead } from "@/components/core/page-title";
+import { SettingsBoxedControlItem } from "@/components/settings/boxed-control-item";
+import { SettingsHeading } from "@/components/settings/heading";
+import { SettingsPageHeader } from "@/components/settings/page-header";
+import { ProjectWorkItemTypes } from "@/components/settings/project/content/work-item-types";
+import { workItemValidationMessage } from "@/components/issues/work-item-types/field-input";
 import { EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
 import { setToast } from "@plane/blocks/toast";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
@@ -25,80 +38,8 @@ const fieldKinds: Record<IssueFieldKind, string> = {
   single_select: "Single select",
 };
 
-const inputClass = "min-w-0 rounded border border-subtle bg-surface-1 px-2 py-1.5 text-sm";
-
-function TypeEditor({
-  type,
-  busy,
-  save,
-}: {
-  type?: IssueType;
-  busy: boolean;
-  save: (change: Partial<IssueType>) => Promise<boolean>;
-}) {
-  const [name, setName] = useState(type?.name ?? "");
-  const [description, setDescription] = useState(type?.description ?? "");
-  return (
-    <form
-      className="flex flex-wrap items-center gap-2"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        if ((await save({ name: name.trim(), description })) && !type) {
-          setName("");
-          setDescription("");
-        }
-      }}
-    >
-      <input
-        className={inputClass}
-        aria-label="Type name"
-        placeholder="Type name"
-        required
-        maxLength={255}
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-      />
-      <input
-        className={inputClass}
-        aria-label="Type description"
-        placeholder="Description"
-        value={description}
-        onChange={(event) => setDescription(event.target.value)}
-      />
-      <Button
-        stretch="auto"
-        type="submit"
-        size="sm"
-        variant="secondary"
-        disabled={busy || !name.trim()}
-        label={type ? "Save" : "Add type"}
-      />
-      {type &&
-        (type.is_default ? (
-          <span className="text-secondary">Default</span>
-        ) : (
-          <>
-            <Button
-              stretch="auto"
-              size="sm"
-              variant="ghost"
-              disabled={busy || !type.is_active}
-              onClick={() => void save({ is_default: true })}
-              label="Make default"
-            />
-            <Button
-              stretch="auto"
-              size="sm"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => void save({ is_active: !type.is_active })}
-              label={type.is_active ? "Archive" : "Restore"}
-            />
-          </>
-        ))}
-    </form>
-  );
-}
+const inputClass =
+  "min-w-0 max-w-full rounded-md border border-subtle bg-layer-2 px-2 py-1.5 text-body-xs-regular text-primary focus-visible:ring-2 focus-visible:ring-accent-strong";
 
 function FieldEditor({
   field,
@@ -161,9 +102,7 @@ function FieldEditor({
             onChange={(event) => setPosition(event.target.valueAsNumber || 0)}
           />
         </label>
-        <label className="flex items-center gap-1">
-          <input type="checkbox" checked={required} onChange={(event) => setRequired(event.target.checked)} /> Required
-        </label>
+        <Checkbox checked={required} onCheckedChange={setRequired} label="Required" />
         <Button
           stretch="auto"
           type="submit"
@@ -183,21 +122,19 @@ function FieldEditor({
           />
         )}
       </div>
-      <fieldset className="flex flex-wrap items-center gap-2">
-        <legend className="text-xs text-secondary">Applies to</legend>
+      <fieldset className="flex min-w-0 flex-wrap items-center gap-2 wrap-anywhere">
+        <legend className="text-body-xs-medium text-secondary">Applies to</legend>
         {types
           .filter((type) => type.is_active || typeIds.includes(type.id))
           .map((type) => (
-            <label className="flex items-center gap-1" key={type.id}>
-              <input
-                type="checkbox"
-                checked={typeIds.includes(type.id)}
-                onChange={(event) =>
-                  setTypeIds(event.target.checked ? [...typeIds, type.id] : typeIds.filter((id) => id !== type.id))
-                }
-              />{" "}
-              {type.name}
-            </label>
+            <Checkbox
+              key={type.id}
+              checked={typeIds.includes(type.id)}
+              label={type.name}
+              onCheckedChange={(checked) =>
+                setTypeIds(checked ? [...typeIds, type.id] : typeIds.filter((id) => id !== type.id))
+              }
+            />
           ))}
       </fieldset>
     </form>
@@ -205,6 +142,8 @@ function FieldEditor({
 }
 
 function WorkItemTypeSettingsPage({ params: { workspaceSlug, projectId } }: Route.ComponentProps) {
+  const { t } = useTranslation();
+  const title = t("project_settings.work_item_types.heading");
   const { workspaceUserInfo, allowPermissions } = useUserPermissions();
   const { data, error: loadError, mutate } = useWorkItemTypes(workspaceSlug, projectId);
   const [busy, setBusy] = useState(false);
@@ -218,13 +157,10 @@ function WorkItemTypeSettingsPage({ params: { workspaceSlug, projectId } }: Rout
       await mutate();
       return true;
     } catch (error) {
-      const response = error as { response?: { data?: Record<string, string | string[]> } };
       setToast({
         type: "error",
         title: "Could not save settings",
-        message: Object.values(response.response?.data ?? {})
-          .flat()
-          .join(" "),
+        message: workItemValidationMessage(error),
       });
       return false;
     } finally {
@@ -235,169 +171,202 @@ function WorkItemTypeSettingsPage({ params: { workspaceSlug, projectId } }: Rout
   if (workspaceUserInfo && !isAdmin) return <NotAuthorizedView section="settings" isProjectView className="h-auto" />;
 
   return (
-    <SettingsContentWrapper>
-      <section className="flex flex-col gap-4">
-        <h1 className="text-xl font-semibold">Work item types</h1>
-        {loadError && <p role="alert">Could not load work item settings.</p>}
+    <SettingsContentWrapper
+      header={
+        <SettingsPageHeader
+          leftItem={
+            <Breadcrumbs>
+              <Breadcrumbs.Item
+                component={
+                  <BreadcrumbLink label={title} icon={<WorkItemsOutline className="size-4 text-tertiary" />} />
+                }
+              />
+            </Breadcrumbs>
+          }
+        />
+      }
+    >
+      <PageHead title={title} />
+      <section className="flex flex-col gap-7">
+        <SettingsHeading title={title} description={t("project_settings.work_item_types.description")} />
+        {loadError && (
+          <div role="alert" className="flex items-center gap-2 text-body-sm-regular">
+            Could not load work item settings.
+            <Button
+              size="sm"
+              variant="secondary"
+              stretch="auto"
+              label={t("common.retry")}
+              onClick={() => void mutate()}
+            />
+          </div>
+        )}
         {!data && !loadError && <p role="status">Loading work item settings…</p>}
         {data && (
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={data.enabled}
-              disabled={busy || !isAdmin}
-              onChange={(event) => {
-                const checked = event.target.checked;
-                void save(() => workItemTypeService.enable(workspaceSlug, projectId, checked));
-              }}
-            />{" "}
-            Enable work item types
-          </label>
+          <SettingsBoxedControlItem
+            title="Enable work item types"
+            description="Start with Task and Epic or add your own types. New work items use the project default."
+            control={
+              <Switch
+                size="sm"
+                aria-label="Enable work item types"
+                checked={data.enabled}
+                disabled={busy || !isAdmin}
+                onCheckedChange={(checked) =>
+                  void save(() => workItemTypeService.enable(workspaceSlug, projectId, checked))
+                }
+              />
+            }
+          />
         )}
         {data?.enabled && (
           <>
-            <div className="divide-y divide-subtle rounded border border-subtle">
-              {data.types.map((type) => (
-                <div className="p-3" key={`${type.id}:${type.name}:${type.description}`}>
-                  <TypeEditor
-                    type={type}
-                    busy={busy || !isAdmin}
-                    save={(change) =>
-                      save(() => workItemTypeService.saveType(workspaceSlug, projectId, change, type.id))
-                    }
-                  />
-                </div>
-              ))}
-              <div className="p-3">
-                <TypeEditor
-                  busy={busy || !isAdmin}
-                  save={(change) => save(() => workItemTypeService.saveType(workspaceSlug, projectId, change))}
-                />
-              </div>
-            </div>
-            <h2 className="text-lg mt-4 font-semibold">Custom fields</h2>
-            <div className="divide-y divide-subtle rounded border border-subtle">
-              {data.fields.map((field) => (
-                <div className="flex flex-col gap-3 p-3" key={field.id}>
-                  <FieldEditor
-                    field={field}
-                    types={data.types}
-                    busy={busy || !isAdmin}
-                    save={(change) =>
-                      save(() => workItemTypeService.saveField(workspaceSlug, projectId, change, field.id))
-                    }
-                  />
-                  {field.kind === "single_select" && (
-                    <div className="flex flex-col gap-2 pl-4">
-                      {field.options.map((option) => (
-                        <form
-                          key={option.id}
-                          className="flex flex-wrap items-center gap-2"
-                          onSubmit={(event) => {
-                            event.preventDefault();
-                            const form = new FormData(event.currentTarget);
-                            void save(() =>
-                              workItemTypeService.saveOption(
-                                workspaceSlug,
-                                projectId,
-                                field.id,
-                                {
-                                  name: String(form.get("name")).trim(),
-                                  position: Number(form.get("position")),
-                                },
-                                option.id
-                              )
-                            );
-                          }}
-                        >
-                          <input
-                            className={inputClass}
-                            aria-label="Option name"
-                            name="name"
-                            defaultValue={option.name}
-                            required
-                          />
-                          <input
-                            className={`${inputClass} w-20`}
-                            aria-label="Option position"
-                            name="position"
-                            type="number"
-                            min={0}
-                            defaultValue={option.position}
-                            required
-                          />
-                          <Button
-                            stretch="auto"
-                            type="submit"
-                            size="sm"
-                            variant="secondary"
-                            disabled={busy || !isAdmin}
-                            label="Save option"
-                          />
-                          <Button
-                            stretch="auto"
-                            size="sm"
-                            variant="ghost"
-                            disabled={busy || !isAdmin}
-                            label={option.is_active ? "Archive" : "Restore"}
-                            onClick={() =>
-                              void save(() =>
-                                workItemTypeService.saveOption(
-                                  workspaceSlug,
-                                  projectId,
-                                  field.id,
-                                  { is_active: !option.is_active },
-                                  option.id
-                                )
-                              )
-                            }
-                          />
-                        </form>
-                      ))}
-                      <form
-                        className="flex gap-2"
-                        onSubmit={async (event) => {
-                          event.preventDefault();
-                          const name = optionName[field.id]?.trim();
-                          if (
-                            name &&
-                            (await save(() =>
-                              workItemTypeService.saveOption(workspaceSlug, projectId, field.id, { name })
-                            ))
-                          ) {
-                            setOptionName((previous) => ({ ...previous, [field.id]: "" }));
-                          }
-                        }}
-                      >
-                        <input
-                          className={inputClass}
-                          aria-label="New option name"
-                          placeholder="Option name"
-                          required
-                          value={optionName[field.id] ?? ""}
-                          onChange={(event) => setOptionName({ ...optionName, [field.id]: event.target.value })}
-                        />
-                        <Button
-                          stretch="auto"
-                          type="submit"
-                          size="sm"
-                          variant="secondary"
-                          disabled={busy || !isAdmin}
-                          label="Add option"
-                        />
-                      </form>
+            <ProjectWorkItemTypes
+              types={data.types}
+              disabled={busy || !isAdmin}
+              save={(change, id) => save(() => workItemTypeService.saveType(workspaceSlug, projectId, change, id))}
+            />
+            <section className="space-y-3">
+              <SettingsHeading
+                variant="h5"
+                title="Custom fields"
+                description="Choose which types use each field. Shared fields keep their values when a work item changes type."
+              />
+              <div className="divide-y divide-subtle rounded-lg border border-subtle bg-layer-2 text-body-xs-regular">
+                {data.fields.map((field) => (
+                  <details className="px-4 py-3" key={field.id}>
+                    <summary className="cursor-pointer text-body-sm-medium wrap-anywhere">
+                      {field.name}{" "}
+                      <span className="mx-2 text-body-xs-regular text-tertiary">{fieldKinds[field.kind]}</span>
+                      {!field.is_active && (
+                        <Badge size="xs" variant="grey" label={t("workspace_projects.card.archived")} />
+                      )}
+                    </summary>
+                    <div className="mt-3 flex flex-col gap-3">
+                      <FieldEditor
+                        field={field}
+                        types={data.types}
+                        busy={busy || !isAdmin}
+                        save={(change) =>
+                          save(() => workItemTypeService.saveField(workspaceSlug, projectId, change, field.id))
+                        }
+                      />
+                      {field.kind === "single_select" && (
+                        <div className="flex flex-col gap-2 pl-4">
+                          {field.options.map((option) => (
+                            <form
+                              key={option.id}
+                              className="flex flex-wrap items-center gap-2"
+                              onSubmit={(event) => {
+                                event.preventDefault();
+                                const form = new FormData(event.currentTarget);
+                                void save(() =>
+                                  workItemTypeService.saveOption(
+                                    workspaceSlug,
+                                    projectId,
+                                    field.id,
+                                    {
+                                      name: String(form.get("name")).trim(),
+                                      position: Number(form.get("position")),
+                                    },
+                                    option.id
+                                  )
+                                );
+                              }}
+                            >
+                              <input
+                                className={inputClass}
+                                aria-label="Option name"
+                                name="name"
+                                defaultValue={option.name}
+                                required
+                              />
+                              <input
+                                className={`${inputClass} w-20`}
+                                aria-label="Option position"
+                                name="position"
+                                type="number"
+                                min={0}
+                                defaultValue={option.position}
+                                required
+                              />
+                              <Button
+                                stretch="auto"
+                                type="submit"
+                                size="sm"
+                                variant="secondary"
+                                disabled={busy || !isAdmin}
+                                label="Save option"
+                              />
+                              <Button
+                                stretch="auto"
+                                size="sm"
+                                variant="ghost"
+                                disabled={busy || !isAdmin}
+                                label={option.is_active ? "Archive" : "Restore"}
+                                onClick={() =>
+                                  void save(() =>
+                                    workItemTypeService.saveOption(
+                                      workspaceSlug,
+                                      projectId,
+                                      field.id,
+                                      { is_active: !option.is_active },
+                                      option.id
+                                    )
+                                  )
+                                }
+                              />
+                            </form>
+                          ))}
+                          <form
+                            className="flex flex-wrap gap-2"
+                            onSubmit={async (event) => {
+                              event.preventDefault();
+                              const name = optionName[field.id]?.trim();
+                              if (
+                                name &&
+                                (await save(() =>
+                                  workItemTypeService.saveOption(workspaceSlug, projectId, field.id, { name })
+                                ))
+                              ) {
+                                setOptionName((previous) => ({ ...previous, [field.id]: "" }));
+                              }
+                            }}
+                          >
+                            <input
+                              className={inputClass}
+                              aria-label="New option name"
+                              placeholder="Option name"
+                              required
+                              value={optionName[field.id] ?? ""}
+                              onChange={(event) => setOptionName({ ...optionName, [field.id]: event.target.value })}
+                            />
+                            <Button
+                              stretch="auto"
+                              type="submit"
+                              size="sm"
+                              variant="secondary"
+                              disabled={busy || !isAdmin}
+                              label="Add option"
+                            />
+                          </form>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              ))}
-              <div className="p-3">
-                <FieldEditor
-                  types={data.types}
-                  busy={busy || !isAdmin}
-                  save={(change) => save(() => workItemTypeService.saveField(workspaceSlug, projectId, change))}
-                />
+                  </details>
+                ))}
+                <details className="px-4 py-3">
+                  <summary className="cursor-pointer text-body-sm-medium text-secondary">Add field</summary>
+                  <div className="mt-3">
+                    <FieldEditor
+                      types={data.types}
+                      busy={busy || !isAdmin}
+                      save={(change) => save(() => workItemTypeService.saveField(workspaceSlug, projectId, change))}
+                    />
+                  </div>
+                </details>
               </div>
-            </div>
+            </section>
           </>
         )}
       </section>

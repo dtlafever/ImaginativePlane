@@ -111,11 +111,12 @@ export function WorkItemFields({
   disabled?: boolean;
   requireValues?: boolean;
 }) {
+  if (!fields.length) return null;
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {fields.map((field) => (
-        <label className="text-sm flex min-w-0 flex-col gap-1" key={field.id}>
-          <span>
+        <label className="flex min-w-0 flex-col gap-1 text-body-xs-medium text-secondary" key={field.id}>
+          <span className="wrap-anywhere">
             {field.name}
             {field.is_required ? " *" : ""}
           </span>

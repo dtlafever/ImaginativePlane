@@ -17,6 +17,7 @@ import { EFileAssetType, EIssueServiceType } from "@plane/types";
 // components
 import { DescriptionVersionsRoot } from "@/components/core/description-versions";
 import { DescriptionInput } from "@/components/editor/rich-text/description-input";
+import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 import { IssueTypeSwitcher } from "@/components/issues/issue-type-switcher";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -119,7 +120,7 @@ export const IssueMainContent = observer(function IssueMainContent(props: Props)
                   </span>
                 </>
               )}
-              <IssueTypeSwitcher issueId={issueId} disabled={isArchived || !isEditable} />
+              <IssueIdentifier issueId={issueId} projectId={issue.project_id} size="md" enableClickToCopyIdentifier />
             </div>
             <div className="flex shrink-0 items-center gap-3">
               <NameDescriptionUpdateStatus isSubmitting={isSubmitting} />
@@ -147,6 +148,8 @@ export const IssueMainContent = observer(function IssueMainContent(props: Props)
           issueOperations={issueOperations}
           disabled={isArchived || !isEditable}
         />
+
+        <IssueTypeSwitcher issueId={issueId} disabled={isArchived || !isEditable} />
 
         {descriptionState === "loading" ? (
           <Loader className="space-y-2">
