@@ -98,6 +98,7 @@ EXPORTER_HISTORY_ORDER_BY_ALLOWLIST = frozenset({
 # ---------------------------------------------------------------------------
 ISSUE_GROUP_BY_ALLOWLIST = frozenset({
     "state_id",
+    "type_id",
     "state__group",
     "priority",
     "labels__id",

@@ -5,6 +5,8 @@
  * See the LICENSE file for details.
  */
 
+import { useParams } from "next/navigation";
+import { useWorkItemTypes } from "@/hooks/use-work-item-types";
 import type { CSSProperties } from "react";
 import { extractInstruction } from "@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item";
 import { clone, isNil, pull, uniq, concat } from "lodash-es";
@@ -116,13 +118,27 @@ type TGetGroupByColumns = {
 // NOTE: Type of groupBy is different compared to what's being passed from the components.
 // We are using `as` to typecast it to the expected type.
 // It can break the includeNone logic if not handled properly.
-export const getGroupByColumns = ({
+export const useGroupByColumns = ({
   groupBy,
   includeNone,
   isWorkspaceLevel,
   isEpic = false,
   projectId,
 }: TGetGroupByColumns): IGroupByColumn[] | undefined => {
+  const params = useParams();
+  const { data: typeSettings } = useWorkItemTypes(
+    params.workspaceSlug?.toString(),
+    groupBy === "issue_type" ? (projectId ?? params.projectId?.toString()) : undefined
+  );
+  if (groupBy === "issue_type") {
+    const types = (typeSettings?.types ?? []).map((type) => ({
+      id: type.id,
+      name: type.name,
+      payload: { type_id: type.id },
+      isDropDisabled: true,
+    }));
+    return [...types, { id: "None", name: "Unspecified", payload: {}, isDropDisabled: true }];
+  }
   // If no groupBy is specified and includeNone is true, return "All Issues" group
   if (!groupBy && includeNone) {
     return [
@@ -140,7 +156,7 @@ export const getGroupByColumns = ({
 
   // Map of group by options to their corresponding column getter functions
   const groupByColumnMap: Record<
-    GroupByColumnTypes,
+    Exclude<GroupByColumnTypes, "issue_type">,
     ({ isWorkspaceLevel, projectId }: TGetColumns) => IGroupByColumn[] | undefined
   > = {
     project: getProjectColumns,

@@ -15,7 +15,7 @@ import { EIssueServiceType, EIssuesStoreType } from "@plane/types";
 import { cn } from "@plane/utils";
 // hooks
 import { SectionEmptyState } from "@/components/empty-state/section-empty-state-root";
-import { getGroupByColumns, isWorkspaceLevel } from "@/components/issues/issue-layouts/utils";
+import { useGroupByColumns, isWorkspaceLevel } from "@/components/issues/issue-layouts/utils";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 
 import { SubIssuesListGroup } from "./list-group";
@@ -64,7 +64,7 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
   const group_by = isRootLevel ? (filters?.displayFilters?.group_by ?? null) : null;
   const filteredSubWorkItemsCount = (getFilteredSubWorkItems(rootIssueId, filters.filters ?? {}) ?? []).length;
 
-  const groups = getGroupByColumns({
+  const groups = useGroupByColumns({
     groupBy: group_by as GroupByColumnTypes,
     includeNone: true,
     isWorkspaceLevel: isWorkspaceLevel(storeType),

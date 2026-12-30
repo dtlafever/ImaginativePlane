@@ -425,11 +425,22 @@ def filter_logged_by(params, issue_filter, method, prefix=""):
     return issue_filter
 
 
+def filter_issue_type(params, issue_filter, method, prefix=""):
+    raw = params.get("issue_type")
+    items = raw.split(",") if isinstance(raw, str) else raw or []
+    if items == ["None"]:
+        issue_filter[f"{prefix}type_id__isnull"] = True
+    else:
+        issue_filter[f"{prefix}type_id__in"] = filter_valid_uuids([item for item in items if isinstance(item, str)])
+    return issue_filter
+
+
 def issue_filters(query_params, method, prefix=""):
     issue_filter = {}
 
     ISSUE_FILTER = {
         "state": filter_state,
+        "issue_type": filter_issue_type,
         "state_group": filter_state_group,
         "estimate_point": filter_estimate_point,
         "priority": filter_priority,

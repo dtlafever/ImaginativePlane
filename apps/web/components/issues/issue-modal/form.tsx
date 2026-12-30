@@ -51,6 +51,8 @@ import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 import { usePlatformOS } from "@/hooks/use-platform-os";
+import { WorkItemFields } from "@/components/issues/work-item-types/field-input";
+import { useWorkItemTypes } from "@/hooks/use-work-item-types";
 import { useProjectIssueProperties } from "@/hooks/use-project-issue-properties";
 
 export interface IssueFormProps {
@@ -123,7 +125,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     selectedParentIssue,
     setWorkItemTemplateId,
     setSelectedParentIssue,
-    getIssueTypeIdOnProjectChange,
     handlePropertyValuesValidation,
     handleCreateUpdatePropertyValues,
     handleTemplateChange,
@@ -155,6 +156,14 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
 
   const projectId = watch("project_id");
 
+  const { data: typeSettings } = useWorkItemTypes(workspaceSlug?.toString(), projectId);
+  const selectedType =
+    watch("type_id") ||
+    (!data?.id || moveToIssue ? typeSettings?.types.find((type) => type.is_default)?.id : undefined);
+  const customFields =
+    typeSettings?.fields.filter((field) => field.is_active && selectedType && field.type_ids.includes(selectedType)) ??
+    [];
+
   const isDisabled = isSubmitting || isApplyingTemplate;
 
   const { getIndex } = getTabIndex(ETabIndices.ISSUE_FORM, isMobile);
@@ -183,20 +192,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...dataResetProperties]);
-
-  // Update the issue type id when the project id changes
-  useEffect(() => {
-    const issueTypeId = watch("type_id");
-
-    // if issue type id is present or project not available, return
-    if (issueTypeId || !projectId) return;
-
-    // get issue type id on project change
-    const issueTypeIdOnProjectChange = getIssueTypeIdOnProjectChange(projectId);
-    if (issueTypeIdOnProjectChange) setValue("type_id", issueTypeIdOnProjectChange, { shouldValidate: true });
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, projectId]);
 
   useEffect(() => {
     if (workItemTemplateId && editorRef.current) {
@@ -237,8 +232,22 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
           project_id: getValues<"project_id">("project_id"),
           id: data.id,
           description_html: formData.description_html ?? "<p></p>",
-          type_id: getValues<"type_id">("type_id"),
         };
+
+    if (typeSettings?.enabled && selectedType && (!data?.id || dirtyFields.type_id)) {
+      submitData.type_id = selectedType;
+    } else if (!submitData.type_id) {
+      delete submitData.type_id;
+    }
+    if (submitData.custom_field_values) {
+      const originalValues = data?.custom_field_values;
+      submitData.custom_field_values = Object.fromEntries(
+        customFields.flatMap((field) => {
+          const value = formData.custom_field_values?.[field.id];
+          return value !== undefined && (!data?.id || originalValues?.[field.id] !== value) ? [[field.id, value]] : [];
+        })
+      );
+    }
 
     // this condition helps to move the issues from draft to project issues
     if (formData.hasOwnProperty("is_draft")) submitData.is_draft = formData.is_draft;
@@ -283,6 +292,13 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
       await moveIssue(workspaceSlug.toString(), data.id, {
         ...data,
         ...getValues(),
+        type_id: selectedType,
+        custom_field_values: Object.fromEntries(
+          customFields.flatMap((field) => {
+            const value = getValues("custom_field_values")?.[field.id];
+            return value === undefined ? [] : [[field.id, value]];
+          })
+        ),
       } as TWorkspaceDraftIssue);
     } catch {
       setToast({
@@ -394,6 +410,58 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
             />
             {/* `-mr-1.5` lets the body reach the title's end edge: the scrollport's x-clip otherwise leaves it a few px short. */}
             <DialogBody tabIndex={0} render={<div className="vertical-scrollbar -mr-1.5 scrollbar-sm" />}>
+              {typeSettings?.enabled && (
+                <div className="mb-3 space-y-3">
+                  <label className="text-sm flex items-center gap-2">
+                    Work item type
+                    <select
+                      className="rounded border border-subtle bg-surface-1 px-2 py-1"
+                      value={selectedType ?? ""}
+                      disabled={isDisabled}
+                      onChange={(event) => {
+                        setValue("type_id", event.target.value || null, { shouldDirty: true });
+                        handleFormChange();
+                      }}
+                    >
+                      <option value="" disabled>
+                        Unspecified
+                      </option>
+                      {typeSettings.types
+                        .filter((type) => type.is_active || type.id === selectedType)
+                        .map((type) => (
+                          <option key={type.id} value={type.id} disabled={!type.is_active}>
+                            {type.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  {data?.id &&
+                    dirtyFields.type_id &&
+                    Object.keys(data.custom_field_values ?? {}).some(
+                      (id) => !customFields.some((field) => field.id === id)
+                    ) && (
+                      <p className="text-sm text-secondary">
+                        Fields unavailable on the new type will be kept in field history.
+                      </p>
+                    )}
+                  <WorkItemFields
+                    fields={customFields}
+                    values={watch("custom_field_values")}
+                    disabled={isDisabled}
+                    requireValues={
+                      !isDraft && (!data?.id || !!dirtyFields.type_id || !!dirtyFields.custom_field_values)
+                    }
+                    onChange={(id, value) => {
+                      setValue(
+                        "custom_field_values",
+                        { ...getValues("custom_field_values"), [id]: value },
+                        { shouldDirty: true }
+                      );
+                      handleFormChange();
+                    }}
+                  />
+                </div>
+              )}
               <IssueDescriptionEditor
                 control={control}
                 isDraft={isDraft}

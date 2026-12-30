@@ -42,6 +42,8 @@ export enum EIssuesStoreType {
   TEAM_PROJECT_WORK_ITEMS = "TEAM_PROJECT_WORK_ITEMS",
 }
 
+export type TIssueFieldValues = Record<string, string | number | boolean | null>;
+
 export type TBaseIssue = {
   id: string;
   sequence_id: number;
@@ -63,6 +65,7 @@ export type TBaseIssue = {
   cycle_id: string | null;
   module_ids: string[] | null;
   type_id: string | null;
+  custom_field_values?: TIssueFieldValues;
 
   created_at: string;
   updated_at: string;

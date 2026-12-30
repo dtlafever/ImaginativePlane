@@ -5,7 +5,7 @@
 # Django imports
 from django.utils import timezone
 from lxml import html
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 
 #  Third party imports
 from rest_framework import serializers
@@ -27,6 +27,7 @@ from plane.db.models import (
     User,
     EstimatePoint,
 )
+from plane.utils.work_item_types import WorkItemTypeWriteMixin, issue_field_values
 from plane.utils.content_validator import (
     validate_html_content,
     validate_binary_data,
@@ -43,7 +44,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 
 
-class IssueSerializer(BaseSerializer):
+class IssueSerializer(WorkItemTypeWriteMixin, BaseSerializer):
     """
     Comprehensive work item serializer with full relationship management.
 
@@ -66,6 +67,8 @@ class IssueSerializer(BaseSerializer):
     type_id = serializers.PrimaryKeyRelatedField(
         source="type", queryset=IssueType.objects.all(), required=False, allow_null=True
     )
+
+    custom_field_values = serializers.DictField(child=serializers.JSONField(allow_null=True), required=False, write_only=True)
 
     class Meta:
         model = Issue
@@ -181,7 +184,7 @@ class IssueSerializer(BaseSerializer):
 
         return data
 
-    def create(self, validated_data):
+    def create_work_item(self, validated_data):
         assignees = validated_data.pop("assignees", None)
         labels = validated_data.pop("labels", None)
 
@@ -189,14 +192,7 @@ class IssueSerializer(BaseSerializer):
         workspace_id = self.context["workspace_id"]
         default_assignee_id = self.context["default_assignee_id"]
 
-        issue_type = validated_data.pop("type", None)
-
-        if not issue_type:
-            # Get default issue type
-            issue_type = IssueType.objects.filter(project_issue_types__project_id=project_id, is_default=True).first()
-            issue_type = issue_type
-
-        issue = Issue.objects.create(**validated_data, project_id=project_id, type=issue_type)
+        issue = Issue.objects.create(**validated_data, project_id=project_id)
 
         # Issue Audit Users
         created_by_id = issue.created_by_id
@@ -204,67 +200,70 @@ class IssueSerializer(BaseSerializer):
 
         if assignees is not None and len(assignees):
             try:
-                IssueAssignee.objects.bulk_create(
-                    [
-                        IssueAssignee(
-                            assignee_id=assignee_id,
+                with transaction.atomic():
+                    IssueAssignee.objects.bulk_create(
+                        [
+                            IssueAssignee(
+                                assignee_id=assignee_id,
+                                issue=issue,
+                                project_id=project_id,
+                                workspace_id=workspace_id,
+                                created_by_id=created_by_id,
+                                updated_by_id=updated_by_id,
+                            )
+                            for assignee_id in assignees
+                        ],
+                        batch_size=10,
+                    )
+            except IntegrityError:
+                pass
+        else:
+            try:
+                with transaction.atomic():
+                    # Then assign it to default assignee, if it is a valid assignee
+                    if (
+                        default_assignee_id is not None
+                        and ProjectMember.objects.filter(
+                            member_id=default_assignee_id,
+                            project_id=project_id,
+                            role__gte=15,
+                            is_active=True,
+                        ).exists()
+                    ):
+                        IssueAssignee.objects.create(
+                            assignee_id=default_assignee_id,
                             issue=issue,
                             project_id=project_id,
                             workspace_id=workspace_id,
                             created_by_id=created_by_id,
                             updated_by_id=updated_by_id,
                         )
-                        for assignee_id in assignees
-                    ],
-                    batch_size=10,
-                )
-            except IntegrityError:
-                pass
-        else:
-            try:
-                # Then assign it to default assignee, if it is a valid assignee
-                if (
-                    default_assignee_id is not None
-                    and ProjectMember.objects.filter(
-                        member_id=default_assignee_id,
-                        project_id=project_id,
-                        role__gte=15,
-                        is_active=True,
-                    ).exists()
-                ):
-                    IssueAssignee.objects.create(
-                        assignee_id=default_assignee_id,
-                        issue=issue,
-                        project_id=project_id,
-                        workspace_id=workspace_id,
-                        created_by_id=created_by_id,
-                        updated_by_id=updated_by_id,
-                    )
             except IntegrityError:
                 pass
 
         if labels is not None and len(labels):
             try:
-                IssueLabel.objects.bulk_create(
-                    [
-                        IssueLabel(
-                            label_id=label_id,
-                            issue=issue,
-                            project_id=project_id,
-                            workspace_id=workspace_id,
-                            created_by_id=created_by_id,
-                            updated_by_id=updated_by_id,
-                        )
-                        for label_id in labels
-                    ],
-                    batch_size=10,
-                )
+                with transaction.atomic():
+                    IssueLabel.objects.bulk_create(
+                        [
+                            IssueLabel(
+                                label_id=label_id,
+                                issue=issue,
+                                project_id=project_id,
+                                workspace_id=workspace_id,
+                                created_by_id=created_by_id,
+                                updated_by_id=updated_by_id,
+                            )
+                            for label_id in labels
+                        ],
+                        batch_size=10,
+                    )
             except IntegrityError:
                 pass
 
         return issue
 
-    def update(self, instance, validated_data):
+    def update_work_item(self, instance, validated_data):
         assignees = validated_data.pop("assignees", None)
         labels = validated_data.pop("labels", None)
 
@@ -277,51 +276,55 @@ class IssueSerializer(BaseSerializer):
         if assignees is not None:
             IssueAssignee.objects.filter(issue=instance).delete()
             try:
-                IssueAssignee.objects.bulk_create(
-                    [
-                        IssueAssignee(
-                            assignee_id=assignee_id,
-                            issue=instance,
-                            project_id=project_id,
-                            workspace_id=workspace_id,
-                            created_by_id=created_by_id,
-                            updated_by_id=updated_by_id,
-                        )
-                        for assignee_id in assignees
-                    ],
-                    batch_size=10,
-                    ignore_conflicts=True,
-                )
+                with transaction.atomic():
+                    IssueAssignee.objects.bulk_create(
+                        [
+                            IssueAssignee(
+                                assignee_id=assignee_id,
+                                issue=instance,
+                                project_id=project_id,
+                                workspace_id=workspace_id,
+                                created_by_id=created_by_id,
+                                updated_by_id=updated_by_id,
+                            )
+                            for assignee_id in assignees
+                        ],
+                        batch_size=10,
+                        ignore_conflicts=True,
+                    )
             except IntegrityError:
                 pass
 
         if labels is not None:
             IssueLabel.objects.filter(issue=instance).delete()
             try:
-                IssueLabel.objects.bulk_create(
-                    [
-                        IssueLabel(
-                            label_id=label_id,
-                            issue=instance,
-                            project_id=project_id,
-                            workspace_id=workspace_id,
-                            created_by_id=created_by_id,
-                            updated_by_id=updated_by_id,
-                        )
-                        for label_id in labels
-                    ],
-                    batch_size=10,
-                    ignore_conflicts=True,
-                )
+                with transaction.atomic():
+                    IssueLabel.objects.bulk_create(
+                        [
+                            IssueLabel(
+                                label_id=label_id,
+                                issue=instance,
+                                project_id=project_id,
+                                workspace_id=workspace_id,
+                                created_by_id=created_by_id,
+                                updated_by_id=updated_by_id,
+                            )
+                            for label_id in labels
+                        ],
+                        batch_size=10,
+                        ignore_conflicts=True,
+                    )
             except IntegrityError:
                 pass
 
         # Time updation occues even when other related models are updated
         instance.updated_at = timezone.now()
-        return super().update(instance, validated_data)
+        return super().update_work_item(instance, validated_data)
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
+        if "custom_field_values" in self.fields:
+            data["custom_field_values"] = issue_field_values(instance)
         if "assignees" in self.fields:
             if "assignees" in self.expand:
                 from .user import UserLiteSerializer

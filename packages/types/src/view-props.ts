@@ -13,6 +13,7 @@ export type TIssueLayouts = "list" | "kanban" | "calendar" | "spreadsheet" | "ga
 
 export type TIssueGroupByOptions =
   | "state"
+  | "issue_type"
   | "priority"
   | "labels"
   | "created_by"
@@ -54,7 +55,9 @@ export type TIssueOrderByOptions =
   | "attachment_count"
   | "-attachment_count"
   | "sub_issues_count"
-  | "-sub_issues_count";
+  | "-sub_issues_count"
+  | `custom_field:${string}`
+  | `-custom_field:${string}`;
 
 export type TIssueGroupingFilters = "active" | "backlog";
 
@@ -94,6 +97,7 @@ export type TCalendarLayouts = "month" | "week";
  * Keys for the work item filter properties
  */
 export const WORK_ITEM_FILTER_PROPERTY_KEYS = [
+  "type_id",
   "state_group",
   "priority",
   "start_date",
@@ -110,7 +114,7 @@ export const WORK_ITEM_FILTER_PROPERTY_KEYS = [
   "created_at",
   "updated_at",
 ] as const;
-export type TWorkItemFilterProperty = (typeof WORK_ITEM_FILTER_PROPERTY_KEYS)[number];
+export type TWorkItemFilterProperty = (typeof WORK_ITEM_FILTER_PROPERTY_KEYS)[number] | `customproperty_${string}`;
 
 export type TWorkItemFilterConditionKey = `${TWorkItemFilterProperty}__${TSupportedOperators}`;
 

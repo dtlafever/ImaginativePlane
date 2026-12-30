@@ -15,6 +15,7 @@ from plane.db.models import (
     Label,
     Module,
     Project,
+    ProjectIssueType,
     ProjectMember,
     State,
     WorkspaceMember,
@@ -22,6 +23,7 @@ from plane.db.models import (
     ModuleIssue,
     IssueLabel,
 )
+from plane.utils.work_item_types import attach_issue_field_values
 from typing import Optional, Dict, Tuple, Any, Union, List
 
 
@@ -116,6 +118,7 @@ def issue_on_results(
         "sequence_id",
         "project_id",
         "parent_id",
+        "type_id",
         "cycle_id",
         "sub_issues_count",
         "created_at",
@@ -138,7 +141,7 @@ def issue_on_results(
         original_list.append(sub_group_by)
 
     required_fields.extend(original_list)
-    return list(issues.values(*required_fields))
+    return attach_issue_field_values(issues.values(*required_fields))
 
 
 def issue_group_values(
@@ -158,6 +161,12 @@ def issue_group_values(
         if project_id
         else ProjectMember.objects.filter(workspace__slug=slug, member=user, is_active=True).values("project_id")
     )
+
+    if field == "type_id":
+        return list(
+            ProjectIssueType.objects.filter(workspace__slug=slug, project_id__in=project_ids)
+            .order_by().values_list("issue_type_id", flat=True).distinct()
+        ) + ["None"]
 
     if field == "state_id":
         queryset = State.objects.filter(is_triage=False, workspace__slug=slug, project_id__in=project_ids)

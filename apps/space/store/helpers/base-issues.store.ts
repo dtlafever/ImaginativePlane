@@ -56,7 +56,7 @@ export interface IBaseIssuesStore {
   ) => number | undefined;
 }
 
-export const ISSUE_FILTER_DEFAULT_DATA: Record<TIssueDisplayFilterOptions, keyof IIssue> = {
+export const ISSUE_FILTER_DEFAULT_DATA: Record<Exclude<TIssueDisplayFilterOptions, "issue_type">, keyof IIssue> = {
   project: "project_id",
   cycle: "cycle_id",
   module: "module_ids",

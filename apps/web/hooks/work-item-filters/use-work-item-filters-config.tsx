@@ -23,6 +23,8 @@ import {
 import { Avatar } from "@makeplane/propel/components/avatar";
 import { Logo } from "@plane/blocks/emoji-icon-picker";
 import { CycleGroupIcon, PriorityIcon, StateGroupIcon } from "@plane/blocks/icons";
+import { COLLECTION_OPERATOR, EQUALITY_OPERATOR, FILTER_FIELD_TYPE } from "@plane/types";
+import { useWorkItemTypes } from "@/hooks/use-work-item-types";
 import { useTranslation } from "@plane/i18n";
 import type {
   ICycle,
@@ -397,6 +399,24 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
     [isFilterEnabled, projects, operatorConfigs, filterLabels.project_id]
   );
 
+  const { data: typeSettings } = useWorkItemTypes(workspaceSlug, projectId);
+  const typeFilterConfig: TFilterConfig<TWorkItemFilterProperty> = {
+    id: "type_id",
+    label: t("issue.display.properties.issue_type"),
+    isEnabled: !!typeSettings?.enabled,
+    icon: LabelsOutline,
+    supportedOperatorConfigsMap: new Map([
+      [
+        COLLECTION_OPERATOR.IN,
+        {
+          type: FILTER_FIELD_TYPE.MULTI_SELECT,
+          singleValueOperator: EQUALITY_OPERATOR.EXACT,
+          getOptions: (typeSettings?.types ?? []).map((type) => ({ id: type.id, label: type.name, value: type.id })),
+        },
+      ],
+    ]),
+  };
+
   return {
     areAllConfigsInitialized,
     configs: [
@@ -415,9 +435,11 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
       updatedAtFilterConfig,
       createdByFilterConfig,
       subscriberFilterConfig,
+      typeFilterConfig,
     ],
     configMap: {
       project_id: projectFilterConfig,
+      type_id: typeFilterConfig,
       state_group: stateGroupFilterConfig,
       state_id: stateFilterConfig,
       label_id: labelFilterConfig,

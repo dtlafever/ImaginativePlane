@@ -32,7 +32,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 # Module imports
-from plane.app.permissions import ROLE, allow_permission, visible_relation_prefetches
+from plane.app.permissions import ROLE, allow_permission, visible_issue_q, visible_relation_prefetches
 from plane.app.serializers import (
     IssueCreateSerializer,
     IssueDetailSerializer,
@@ -69,6 +69,7 @@ from plane.utils.grouper import (
 )
 from plane.utils.host import base_host
 from plane.utils.serializers import writable_data
+from plane.utils.work_item_types import attach_issue_field_values, with_issue_field_values
 from plane.utils.issue_filters import issue_filters
 from plane.utils.order_queryset import order_issue_queryset
 from plane.utils.paginator import GroupedOffsetPaginator, SubGroupedOffsetPaginator
@@ -142,7 +143,7 @@ class IssueListEndpoint(BaseAPIView):
                 .values("count")
             )
             .annotate(
-                sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                sub_issues_count=Issue.issue_objects.filter(visible_issue_q(self.request.user), parent=OuterRef("id"))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")
@@ -170,7 +171,7 @@ class IssueListEndpoint(BaseAPIView):
         )
 
         if self.fields or self.expand:
-            issues = IssueSerializer(issue_queryset, many=True, fields=self.fields, expand=self.expand).data
+            issues = IssueSerializer(with_issue_field_values(issue_queryset), many=True, fields=self.fields, expand=self.expand).data
         else:
             issues = issue_queryset.values(
                 "id",
@@ -185,6 +186,7 @@ class IssueListEndpoint(BaseAPIView):
                 "sequence_id",
                 "project_id",
                 "parent_id",
+                "type_id",
                 "cycle_id",
                 "module_ids",
                 "label_ids",
@@ -201,7 +203,7 @@ class IssueListEndpoint(BaseAPIView):
                 "deleted_at",
             )
             datetime_fields = ["created_at", "updated_at"]
-            issues = user_timezone_converter(issues, datetime_fields, request.user.user_timezone)
+            issues = user_timezone_converter(attach_issue_field_values(issues), datetime_fields, request.user.user_timezone)
         return Response(issues, status=status.HTTP_200_OK)
 
 
@@ -251,7 +253,7 @@ class IssueViewSet(BaseViewSet):
             )
             .annotate(
                 sub_issues_count=Subquery(
-                    Issue.issue_objects.filter(parent=OuterRef("id"))
+                    Issue.issue_objects.filter(visible_issue_q(self.request.user), parent=OuterRef("id"))
                     .values("parent")
                     .annotate(count=Count("id"))
                     .values("count")
@@ -450,6 +452,7 @@ class IssueViewSet(BaseViewSet):
                     "sequence_id",
                     "project_id",
                     "parent_id",
+                "type_id",
                     "cycle_id",
                     "module_ids",
                     "label_ids",
@@ -467,6 +470,7 @@ class IssueViewSet(BaseViewSet):
                 )
                 .first()
             )
+            issue["custom_field_values"] = serializer.data["custom_field_values"]
             datetime_fields = ["created_at", "updated_at"]
             issue = user_timezone_converter(issue, datetime_fields, request.user.user_timezone)
             # Send the model activity
@@ -522,7 +526,7 @@ class IssueViewSet(BaseViewSet):
             )
             .annotate(
                 sub_issues_count=Subquery(
-                    Issue.issue_objects.filter(parent=OuterRef("id"))
+                    Issue.issue_objects.filter(visible_issue_q(self.request.user), parent=OuterRef("id"))
                     .values("parent")
                     .annotate(count=Count("id"))
                     .values("count")
@@ -846,7 +850,7 @@ class IssuePaginatedViewSet(BaseViewSet):
             )
             .annotate(
                 sub_issues_count=Subquery(
-                    Issue.issue_objects.filter(parent=OuterRef("id"))
+                    Issue.issue_objects.filter(visible_issue_q(self.request.user), parent=OuterRef("id"))
                     .values("parent")
                     .annotate(count=Count("id"))
                     .values("count")
@@ -855,7 +859,7 @@ class IssuePaginatedViewSet(BaseViewSet):
         )
 
     def process_paginated_result(self, fields, results, timezone):
-        paginated_data = results.values(*fields)
+        paginated_data = attach_issue_field_values(results.values(*fields))
 
         # converting the datetime fields in paginated data
         datetime_fields = ["created_at", "updated_at"]
@@ -884,6 +888,7 @@ class IssuePaginatedViewSet(BaseViewSet):
             "sequence_id",
             "project_id",
             "parent_id",
+            "type_id",
             "cycle_id",
             "created_at",
             "updated_at",
@@ -1001,7 +1006,7 @@ class IssueDetailEndpoint(BaseAPIView):
                 .values("count")
             )
             .annotate(
-                sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                sub_issues_count=Issue.issue_objects.filter(visible_issue_q(self.request.user), parent=OuterRef("id"))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")
@@ -1086,7 +1091,7 @@ class IssueDetailEndpoint(BaseAPIView):
             queryset=issue,
             total_count_queryset=total_issue_queryset,
             on_results=lambda issue: IssueListDetailSerializer(
-                issue, many=True, fields=self.fields, expand=self.expand
+                with_issue_field_values(issue), many=True, fields=self.fields, expand=self.expand
             ).data,
         )
 
@@ -1240,7 +1245,7 @@ class IssueDetailIdentifierEndpoint(BaseAPIView):
                 .values("count")
             )
             .annotate(
-                sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
+                sub_issues_count=Issue.issue_objects.filter(visible_issue_q(self.request.user), parent=OuterRef("id"))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
                 .values("count")

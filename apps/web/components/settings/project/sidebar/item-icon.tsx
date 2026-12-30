@@ -31,6 +31,7 @@ export const PROJECT_SETTINGS_ICONS: Record<TProjectSettingsTabs, IconGlyph | Re
   features_views: ViewsOutline,
   features_pages: PagesOutline,
   "page-templates": PagesOutline,
+  "work-item-types": LabelsOutline,
   features_intake: IntakeOutline,
   states: StateOutline,
   labels: LabelsOutline,

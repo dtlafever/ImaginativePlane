@@ -3,6 +3,7 @@
 # See the LICENSE file for details.
 
 # Third party frameworks
+from plane.utils.work_item_types import promote_intake_work_item
 from rest_framework import serializers
 
 # Module imports
@@ -91,8 +92,7 @@ class IntakeIssueSerializer(BaseSerializer):
                     workspace=instance.workspace, project=instance.project, default=True
                 ).first()
                 if default_state:
-                    issue.state = default_state
-                    issue.save()
+                    promote_intake_work_item(issue.pk, instance.project_id, default_state)
 
         return instance
 

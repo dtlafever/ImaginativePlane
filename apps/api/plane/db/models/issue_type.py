@@ -35,6 +35,9 @@ class IssueType(BaseModel):
 class ProjectIssueType(ProjectBaseModel):
     issue_type = models.ForeignKey("db.IssueType", related_name="project_issue_types", on_delete=models.CASCADE)
     level = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    name_override = models.CharField(max_length=255, blank=True)
+    description_override = models.TextField(null=True, blank=True)
     is_default = models.BooleanField(default=False)
 
     class Meta:
@@ -53,3 +56,51 @@ class ProjectIssueType(ProjectBaseModel):
 
     def __str__(self):
         return f"{self.project} - {self.issue_type}"
+
+
+class IssueFieldDefinition(ProjectBaseModel):
+    class Kind(models.TextChoices):
+        TEXT = "text"
+        NUMBER = "number"
+        DATE = "date"
+        CHECKBOX = "checkbox"
+        SINGLE_SELECT = "single_select"
+
+    name = models.CharField(max_length=255)
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    is_required = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    position = models.PositiveIntegerField(default=0)
+    types = models.ManyToManyField(ProjectIssueType, related_name="field_definitions")
+
+    class Meta:
+        db_table = "issue_field_definitions"
+        ordering = ("position", "id")
+
+
+class IssueFieldOption(ProjectBaseModel):
+    definition = models.ForeignKey(IssueFieldDefinition, on_delete=models.CASCADE, related_name="options")
+    name = models.CharField(max_length=255)
+    is_active = models.BooleanField(default=True)
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "issue_field_options"
+        ordering = ("position", "id")
+
+
+class IssueFieldValue(ProjectBaseModel):
+    issue = models.ForeignKey("db.Issue", on_delete=models.CASCADE, related_name="field_values")
+    definition = models.ForeignKey(IssueFieldDefinition, on_delete=models.CASCADE, related_name="values")
+    value = models.JSONField()
+    retired_at = models.DateTimeField(null=True)
+
+    class Meta:
+        db_table = "issue_field_values"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["issue", "definition"],
+                condition=Q(retired_at__isnull=True, deleted_at__isnull=True),
+                name="issue_field_value_current_unique",
+            )
+        ]

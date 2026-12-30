@@ -25,6 +25,7 @@ export type TIssueFilterPriorityObject = {
 };
 
 export enum EIssueGroupByToServerOptions {
+  "issue_type" = "type_id",
   "state" = "state_id",
   "priority" = "priority",
   "labels" = "labels__id",
@@ -40,6 +41,7 @@ export enum EIssueGroupByToServerOptions {
 }
 
 export enum EIssueGroupBYServerToProperty {
+  "type_id" = "type_id",
   "state_id" = "state_id",
   "priority" = "priority",
   "labels__id" = "label_ids",
@@ -115,6 +117,7 @@ export const ISSUE_GROUP_BY_OPTIONS: {
   titleTranslationKey: string;
 }[] = [
   { key: "state", titleTranslationKey: "common.states" },
+  { key: "issue_type", titleTranslationKey: "issue.display.properties.issue_type" },
   { key: "state_detail.group", titleTranslationKey: "common.state_groups" },
   { key: "priority", titleTranslationKey: "common.priority" },
   { key: "team_project", titleTranslationKey: "common.team_project" }, // required this on team issues

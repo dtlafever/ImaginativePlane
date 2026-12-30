@@ -95,6 +95,7 @@ class ProjectCreateSerializer(BaseSerializer):
         ]
 
         read_only_fields = [
+            "is_issue_type_enabled",
             "id",
             "workspace",
             "created_at",

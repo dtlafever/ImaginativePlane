@@ -16,6 +16,8 @@ import { AddOutline } from "@makeplane/propel/icons";
 import { setPromiseToast } from "@plane/blocks/toast";
 import type { IProject, TIssue, EIssueLayoutTypes } from "@plane/types";
 import { cn, createIssuePayload } from "@plane/utils";
+import { WorkItemFields, workItemValidationMessage } from "@/components/issues/work-item-types/field-input";
+import { useWorkItemTypes } from "@/hooks/use-work-item-types";
 // local imports
 import { QuickAddIssueFormRoot } from "./form";
 import { useCreateIssueToastActions } from "../../create-issue-toast-action-items";
@@ -67,6 +69,12 @@ export const QuickAddIssueRoot = observer(function QuickAddIssueRoot(props: TQui
   const { t } = useTranslation();
   // router
   const { workspaceSlug, projectId } = useParams();
+  const { data: typeSettings } = useWorkItemTypes(workspaceSlug?.toString(), projectId?.toString());
+  const typeId = prePopulatedData?.type_id ?? typeSettings?.types.find((type) => type.is_default)?.id;
+  const fields =
+    typeSettings?.enabled && typeId
+      ? typeSettings.fields.filter((field) => field.is_active && field.type_ids.includes(typeId))
+      : [];
   // propel: toast actions cross the boundary as data, never as JSX
   const buildCreateIssueToastActions = useCreateIssueToastActions();
   // states
@@ -77,6 +85,8 @@ export const QuickAddIssueRoot = observer(function QuickAddIssueRoot(props: TQui
     handleSubmit,
     setFocus,
     register,
+    setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<TIssue>({ defaultValues });
 
@@ -102,8 +112,6 @@ export const QuickAddIssueRoot = observer(function QuickAddIssueRoot(props: TQui
   const onSubmitHandler = async (formData: TIssue) => {
     if (isSubmitting || !workspaceSlug || !projectId) return;
 
-    reset({ ...defaultValues });
-
     const payload = createIssuePayload(projectId.toString(), {
       // oxlint-disable-next-line unicorn/no-useless-fallback-in-spread
       ...(prePopulatedData ?? {}),
@@ -122,11 +130,11 @@ export const QuickAddIssueRoot = observer(function QuickAddIssueRoot(props: TQui
         },
         error: {
           title: t("common.error.label"),
-          message: (err) => err?.message || t("common.error.message"),
+          message: (err) => workItemValidationMessage(err) || err?.message || t("common.error.message"),
         },
       });
 
-      await quickAddPromise;
+      await quickAddPromise.then(() => reset({ ...defaultValues })).catch(() => {});
     }
   };
 
@@ -140,19 +148,32 @@ export const QuickAddIssueRoot = observer(function QuickAddIssueRoot(props: TQui
       )}
     >
       {isOpen ? (
-        <QuickAddIssueFormRoot
-          isOpen={isOpen}
-          layout={layout}
-          prePopulatedData={prePopulatedData}
-          projectId={projectId?.toString()}
-          // oxlint-disable-next-line no-unneeded-ternary
-          hasError={errors && errors?.name && errors?.name?.message ? true : false}
-          setFocus={setFocus}
-          register={register}
-          onSubmit={handleSubmit(onSubmitHandler)}
-          onClose={() => handleIsOpen(false)}
-          isEpic={isEpic}
-        />
+        <>
+          <QuickAddIssueFormRoot
+            isOpen={isOpen}
+            layout={layout}
+            prePopulatedData={prePopulatedData}
+            projectId={projectId?.toString()}
+            // oxlint-disable-next-line no-unneeded-ternary
+            hasError={errors && errors?.name && errors?.name?.message ? true : false}
+            setFocus={setFocus}
+            register={register}
+            onSubmit={handleSubmit(onSubmitHandler)}
+            onClose={() => handleIsOpen(false)}
+            isEpic={isEpic}
+          />
+          {fields.length > 0 && (
+            <div className="p-2">
+              <WorkItemFields
+                fields={fields}
+                values={watch("custom_field_values")}
+                onChange={(id, value) =>
+                  setValue("custom_field_values", { ...watch("custom_field_values"), [id]: value })
+                }
+              />
+            </div>
+          )}
+        </>
       ) : (
         <>
           {QuickAddButton && <QuickAddButton isEpic={isEpic} onClick={() => handleIsOpen(true)} />}
