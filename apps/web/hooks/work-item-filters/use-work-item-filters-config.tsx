@@ -23,12 +23,15 @@ import {
 import { Avatar } from "@makeplane/propel/components/avatar";
 import { Logo } from "@plane/blocks/emoji-icon-picker";
 import { CycleGroupIcon, PriorityIcon, StateGroupIcon } from "@plane/blocks/icons";
+import { COLLECTION_OPERATOR, EQUALITY_OPERATOR, FILTER_FIELD_TYPE } from "@plane/types";
+import { useWorkItemTypes } from "@/hooks/use-work-item-types";
 import { useTranslation } from "@plane/i18n";
 import type {
   ICycle,
   IState,
   IUserLite,
   TFilterConfig,
+  TExactOperatorConfigs,
   IIssueLabel,
   IModule,
   IProject,
@@ -397,6 +400,47 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
     [isFilterEnabled, projects, operatorConfigs, filterLabels.project_id]
   );
 
+  const { data: typeSettings } = useWorkItemTypes(workspaceSlug, projectId);
+  const typeFilterConfig: TFilterConfig<TWorkItemFilterProperty> = {
+    id: "type_id",
+    label: t("issue.display.properties.issue_type"),
+    isEnabled: !!typeSettings?.enabled,
+    icon: LabelsOutline,
+    supportedOperatorConfigsMap: new Map([
+      [
+        COLLECTION_OPERATOR.IN,
+        {
+          type: FILTER_FIELD_TYPE.MULTI_SELECT,
+          singleValueOperator: EQUALITY_OPERATOR.EXACT,
+          getOptions: (typeSettings?.types ?? []).map((type) => ({ id: type.id, label: type.name, value: type.id })),
+        },
+      ],
+    ]),
+  };
+  const customFilterConfigs: TFilterConfig<TWorkItemFilterProperty>[] = (typeSettings?.fields ?? []).map((field) => {
+    const config: TExactOperatorConfigs =
+      field.kind === "single_select" || field.kind === "checkbox"
+        ? {
+            type: FILTER_FIELD_TYPE.SINGLE_SELECT,
+            getOptions:
+              field.kind === "single_select"
+                ? field.options.map((option) => ({ id: option.id, value: option.id, label: option.name }))
+                : [
+                    { id: "true", value: "true", label: "Yes" },
+                    { id: "false", value: "false", label: "No" },
+                  ],
+          }
+        : field.kind === "date"
+          ? { type: FILTER_FIELD_TYPE.DATE }
+          : { type: field.kind };
+    return {
+      id: `customproperty_${field.id}`,
+      label: field.name,
+      isEnabled: !!typeSettings?.enabled && field.is_active,
+      supportedOperatorConfigsMap: new Map([[EQUALITY_OPERATOR.EXACT, config]]),
+    };
+  });
+
   return {
     areAllConfigsInitialized,
     configs: [
@@ -415,9 +459,13 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
       updatedAtFilterConfig,
       createdByFilterConfig,
       subscriberFilterConfig,
+      typeFilterConfig,
+      ...customFilterConfigs,
     ],
     configMap: {
       project_id: projectFilterConfig,
+      type_id: typeFilterConfig,
+      ...Object.fromEntries(customFilterConfigs.map((config) => [config.id, config])),
       state_group: stateGroupFilterConfig,
       state_id: stateFilterConfig,
       label_id: labelFilterConfig,

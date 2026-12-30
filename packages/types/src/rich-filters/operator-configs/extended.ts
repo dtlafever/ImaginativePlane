@@ -4,8 +4,10 @@
  * See the LICENSE file for details.
  */
 
+import type { TExtendedFilterFieldConfigs } from "../field-types";
+
 // ----------------------------- EXACT Operator -----------------------------
-export type TExtendedExactOperatorConfigs = never;
+export type TExtendedExactOperatorConfigs = TExtendedFilterFieldConfigs;
 
 // ----------------------------- IN Operator -----------------------------
 export type TExtendedInOperatorConfigs = never;

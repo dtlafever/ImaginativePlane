@@ -37,6 +37,7 @@ export type TProjectSettingsTabs =
   | "labels"
   | "estimates"
   | "automations"
+  | "work-item-types"
   | "page-templates";
 export type TProjectSettingsItem = {
   key: TProjectSettingsTabs;

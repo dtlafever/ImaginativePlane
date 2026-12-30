@@ -7,6 +7,7 @@ from .base import BaseSerializer
 from .issue import IssueExpandSerializer
 from plane.db.models import IntakeIssue, Issue, State, StateGroup
 from plane.utils.timezone_converter import snooze_day_start
+from plane.utils.work_item_types import promote_intake_work_item
 from rest_framework import serializers
 
 
@@ -165,8 +166,7 @@ class IntakeIssueUpdateSerializer(BaseSerializer):
                     workspace=instance.workspace, project=instance.project, default=True
                 ).first()
                 if default_state:
-                    issue.state = default_state
-                    issue.save()
+                    promote_intake_work_item(issue.pk, instance.project_id, default_state)
         return instance
 
 

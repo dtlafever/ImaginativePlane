@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { useWorkItemTypes } from "@/hooks/use-work-item-types";
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 // constants
@@ -43,7 +44,8 @@ export const SpreadsheetHeader = observer(function SpreadsheetHeader(props: Prop
     isEpic = false,
   } = props;
   // router
-  const { projectId } = useParams();
+  const { projectId, workspaceSlug } = useParams();
+  const { data: types } = useWorkItemTypes(workspaceSlug?.toString(), projectId?.toString());
   // derived values
   const isGroupSelectionEmpty = selectionHelpers.isGroupSelected(SPREADSHEET_SELECT_GROUP) === "empty";
   // auth
@@ -90,6 +92,38 @@ export const SpreadsheetHeader = observer(function SpreadsheetHeader(props: Prop
             isEpic={isEpic}
           />
         ))}
+
+        {types?.enabled &&
+          types.fields
+            .filter((field) => field.is_active)
+            .map((field) => {
+              const fieldOrder = `custom_field:${field.id}` as const;
+              const direction =
+                displayFilters.order_by === fieldOrder
+                  ? "ascending"
+                  : displayFilters.order_by === `-${fieldOrder}`
+                    ? "descending"
+                    : undefined;
+              return (
+                <th
+                  key={field.id}
+                  aria-sort={direction}
+                  scope="col"
+                  className="min-w-32 border-r border-b border-subtle bg-layer-1 px-3 text-left text-body-xs-medium"
+                >
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-1"
+                    onClick={() =>
+                      handleDisplayFilterUpdate({ order_by: direction === "ascending" ? `-${fieldOrder}` : fieldOrder })
+                    }
+                  >
+                    {field.name}
+                    {direction && <span aria-hidden="true">{direction === "ascending" ? "↑" : "↓"}</span>}
+                  </button>
+                </th>
+              );
+            })}
 
         {/* Config column header, pinned to the right edge */}
         <th className="right-0 z-15 h-11 w-12 min-w-12 border-b-[0.5px] border-l-[0.5px] border-subtle bg-layer-1 shadow-direction-left md:sticky">

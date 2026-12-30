@@ -20,8 +20,52 @@ from plane.app.views import (
     ProjectMemberPreferenceEndpoint,
 )
 
+from plane.app.views.project.issue_type import (
+    ProjectIssueTypesEndpoint,
+    ProjectIssueTypeEndpoint,
+    ProjectIssueFieldsEndpoint,
+    ProjectIssueFieldOptionsEndpoint,
+    WorkItemTypeDetailEndpoint,
+)
+
 
 urlpatterns = [
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/issue-types/",
+        ProjectIssueTypesEndpoint.as_view(),
+        name="project-issue-types",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/issue-types/<uuid:type_id>/",
+        ProjectIssueTypeEndpoint.as_view(),
+        name="project-issue-type",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/issue-fields/",
+        ProjectIssueFieldsEndpoint.as_view(),
+        name="project-issue-fields",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/issue-fields/<uuid:field_id>/",
+        ProjectIssueFieldsEndpoint.as_view(),
+        name="project-issue-field",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/issue-fields/<uuid:field_id>/options/",
+        ProjectIssueFieldOptionsEndpoint.as_view(),
+        name="project-issue-field-options",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/issue-fields/<uuid:field_id>/options/<uuid:option_id>/",
+        ProjectIssueFieldOptionsEndpoint.as_view(),
+        name="project-issue-field-option",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/issues/<uuid:issue_id>/type-details/",
+        WorkItemTypeDetailEndpoint.as_view(),
+        name="work-item-type-details",
+    ),
+
     path(
         "workspaces/<str:slug>/projects/",
         ProjectViewSet.as_view({"get": "list", "post": "create"}),

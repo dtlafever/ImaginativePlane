@@ -60,7 +60,7 @@
       "properties": {
         "label": "Display Properties",
         "id": "ID",
-        "issue_type": "Work item Type",
+        "issue_type": "Work item type",
         "sub_issue_count": "Sub-work item count",
         "attachment_count": "Attachment count",
         "created_on": "Created on",

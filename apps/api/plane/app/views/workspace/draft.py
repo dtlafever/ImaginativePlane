@@ -173,6 +173,7 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
                     "created_by",
                     "updated_by",
                     "type_id",
+                    "custom_field_values",
                     "description_html",
                 )
                 .first()
@@ -272,8 +273,17 @@ class WorkspaceDraftIssueViewSet(BaseViewSet):
             draft_issue.workspace_id,
         )
 
+        payload = request.data.copy()
+        if "type" not in payload and not payload.get("type_id"):
+            payload.pop("type_id", None)
+            if draft_issue.type_id:
+                payload["type_id"] = draft_issue.type_id
+        if "custom_field_values" not in payload and draft_issue.custom_field_values:
+            payload["custom_field_values"] = draft_issue.custom_field_values
+        # A promoted draft is an ordinary project work item.
+        payload["is_draft"] = False
         serializer = IssueCreateSerializer(
-            data=request.data,
+            data=payload,
             context={
                 "project_id": draft_issue.project_id,
                 "workspace_id": draft_issue.project.workspace_id,

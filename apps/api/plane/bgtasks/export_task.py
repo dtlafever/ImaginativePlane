@@ -20,7 +20,7 @@ from django.db.models import Prefetch, Q
 
 # Module imports
 from plane.app.permissions import ROLE, visible_relation_prefetches
-from plane.db.models import ExporterHistory, Issue, IssueComment, IssueSubscriber
+from plane.db.models import ExporterHistory, Issue, IssueComment, IssueFieldValue, IssueSubscriber, ProjectIssueType
 from plane.utils.exception_logger import log_exception
 from plane.utils.porters.exporter import DataExporter
 from plane.utils.porters.serializers.issue import IssueExportSerializer
@@ -165,8 +165,21 @@ def issue_export_task(
                 "state",
                 "created_by",
                 "estimate_point",
+                "type",
             )
             .prefetch_related(
+                Prefetch(
+                    "field_values",
+                    queryset=IssueFieldValue.objects.filter(retired_at__isnull=True)
+                    .select_related("definition").prefetch_related("definition__options")
+                    .order_by("definition__position", "definition_id"),
+                    to_attr="export_field_values",
+                ),
+                Prefetch(
+                    "project__project_projectissuetype",
+                    queryset=ProjectIssueType.objects.all(),
+                    to_attr="export_issue_types",
+                ),
                 "labels",
                 "issue_cycle__cycle",
                 "issue_module__module",

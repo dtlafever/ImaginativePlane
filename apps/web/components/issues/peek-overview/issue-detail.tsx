@@ -20,7 +20,7 @@ import { useMember } from "@/hooks/store/use-member";
 import { useUser } from "@/hooks/store/user";
 import useReloadConfirmations from "@/hooks/use-reload-confirmation";
 // plane web components
-import { IssueTypeSwitcher } from "@/components/issues/issue-type-switcher";
+import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 // plane web hooks
 // services
 import { WorkItemVersionService } from "@/services/issue";
@@ -100,7 +100,7 @@ export const PeekOverviewIssueDetails = observer(function PeekOverviewIssueDetai
               </span>
             </>
           )}
-          <IssueTypeSwitcher issueId={issueId} disabled={isArchived || disabled} />
+          <IssueIdentifier issueId={issueId} projectId={issue.project_id} size="md" enableClickToCopyIdentifier />
         </div>
       </div>
       <IssueTitleInput

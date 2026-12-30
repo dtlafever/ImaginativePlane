@@ -75,6 +75,8 @@ class DraftIssue(WorkspaceBaseModel):
         blank=True,
     )
 
+    custom_field_values = models.JSONField(default=dict, blank=True)
+
     class Meta:
         verbose_name = "DraftIssue"
         verbose_name_plural = "DraftIssues"

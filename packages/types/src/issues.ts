@@ -117,6 +117,7 @@ export interface ViewFlags {
 }
 
 export type GroupByColumnTypes =
+  | "issue_type"
   | "project"
   | "cycle"
   | "module"

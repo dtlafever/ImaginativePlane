@@ -3,12 +3,17 @@
 # See the LICENSE file for details.
 
 import copy
+import json
+from uuid import UUID
 
 from django.db import models
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django_filters import FilterSet, filters
 
-from plane.db.models import Issue
+from rest_framework.exceptions import ValidationError
+
+from plane.db.models import Issue, IssueFieldDefinition, IssueFieldValue
+from plane.utils.work_item_types import normalize_field_value
 
 
 class UUIDInFilter(filters.BaseInFilter, filters.UUIDFilter):
@@ -149,6 +154,32 @@ class IssueFilterSet(BaseFilterSet):
 
     label_id = filters.UUIDFilter(method="filter_label_id")
     label_id__in = UUIDInFilter(method="filter_label_id_in", lookup_expr="in")
+
+    type_id = filters.UUIDFilter(field_name="type_id")
+    type_id__in = UUIDInFilter(field_name="type_id", lookup_expr="in")
+    custom_field = filters.CharFilter(method="filter_custom_field")
+
+    def filter_custom_field(self, queryset, name, value):
+        try:
+            payload = json.loads(value)
+            field_id = UUID(payload["id"])
+            raw_value = payload["value"]
+        except (KeyError, TypeError, ValueError, AttributeError):
+            raise ValidationError({"custom_field": "Supply a field ID and a value."})
+        field = IssueFieldDefinition.objects.prefetch_related("options").filter(pk=field_id).first()
+        if field is None:
+            return Q(pk__in=[])
+        # Keep each saved filter local to its definition's project, including empty-value filters.
+        matches = IssueFieldValue.objects.filter(
+            issue_id=OuterRef("pk"), project_id=OuterRef("project_id"), definition_id=field_id, retired_at__isnull=True
+        )
+        scope = Q(project_id=field.project_id, type_id__in=field.types.values("issue_type_id"))
+        if field.kind == IssueFieldDefinition.Kind.CHECKBOX and raw_value in ("true", "false"):
+            raw_value = raw_value == "true"
+        normalized = normalize_field_value(field, raw_value, active_options_only=False)
+        if normalized is None:
+            return scope & Q(~Exists(matches))
+        return scope & Q(Exists(matches.filter(value=normalized)))
 
     # Direct field lookups remain the same
     created_by_id = filters.UUIDFilter(field_name="created_by_id")

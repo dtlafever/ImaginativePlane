@@ -6,6 +6,7 @@
 import json
 
 # Django imports
+from django.db import transaction
 from django.core.serializers.json import DjangoJSONEncoder
 from django.utils import timezone
 from django.db.models import Q, Value, UUIDField
@@ -435,9 +436,15 @@ class IntakeIssueDetailAPIEndpoint(BaseAPIView):
             if not intake_serializer.is_valid():
                 return Response(intake_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        # Both serializers are valid, now save them
+        issue_before = json.dumps(IssueSerializer(issue).data, cls=DjangoJSONEncoder) if issue_serializer else None
+        intake_before = json.dumps(IntakeIssueSerializer(intake_issue).data, cls=DjangoJSONEncoder) if intake_serializer else None
+        with transaction.atomic():
+            if issue_serializer:
+                issue_serializer.save()
+            if intake_serializer:
+                intake_serializer.save()
+
         if issue_serializer:
-            current_instance = issue
             # Log all the updates; read-only fields are ignored on save, so they are not reported either.
             requested_data = json.dumps(writable_data(issue_serializer, issue_data), cls=DjangoJSONEncoder)
             issue_activity.delay(
@@ -446,19 +453,13 @@ class IntakeIssueDetailAPIEndpoint(BaseAPIView):
                 actor_id=str(request.user.id),
                 issue_id=str(issue_id),
                 project_id=str(project_id),
-                current_instance=json.dumps(
-                    IssueSerializer(current_instance).data,
-                    cls=DjangoJSONEncoder,
-                ),
+                current_instance=issue_before,
                 epoch=int(timezone.now().timestamp()),
                 intake=str(intake_issue.id),
             )
-            issue_serializer.save()
 
         # Save intake issue (state transition happens in serializer's update method)
         if intake_serializer:
-            current_instance = json.dumps(IntakeIssueSerializer(intake_issue).data, cls=DjangoJSONEncoder)
-            intake_serializer.save()
 
             # create a activity for status change
             issue_activity.delay(
@@ -467,7 +468,7 @@ class IntakeIssueDetailAPIEndpoint(BaseAPIView):
                 actor_id=str(request.user.id),
                 issue_id=str(issue_id),
                 project_id=str(project_id),
-                current_instance=current_instance,
+                current_instance=intake_before,
                 epoch=int(timezone.now().timestamp()),
                 notification=False,
                 origin=base_host(request=request, is_app=True),

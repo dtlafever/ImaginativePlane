@@ -114,6 +114,7 @@ export interface IBaseIssuesStore {
 // This constant maps the group by keys to the respective issue property that the key relies on
 export const ISSUE_GROUP_BY_KEY: Record<TIssueDisplayFilterOptions, keyof TIssue> = {
   project: "project_id",
+  issue_type: "type_id",
   state: "state_id",
   "state_detail.group": "state_id", // state_detail.group is only being used for state_group display,
   priority: "priority",
@@ -128,6 +129,7 @@ export const ISSUE_GROUP_BY_KEY: Record<TIssueDisplayFilterOptions, keyof TIssue
 
 export const ISSUE_FILTER_DEFAULT_DATA: Record<TIssueDisplayFilterOptions, keyof TIssue> = {
   project: "project_id",
+  issue_type: "type_id",
   cycle: "cycle_id",
   module: "module_ids",
   state: "state_id",
@@ -141,7 +143,7 @@ export const ISSUE_FILTER_DEFAULT_DATA: Record<TIssueDisplayFilterOptions, keyof
 };
 
 // This constant maps the order by keys to the respective issue property that the key relies on
-const ISSUE_ORDERBY_KEY: Record<TIssueOrderByOptions, keyof TIssue> = {
+const ISSUE_ORDERBY_KEY: Partial<Record<TIssueOrderByOptions, keyof TIssue>> = {
   created_at: "created_at",
   "-created_at": "created_at",
   updated_at: "updated_at",
@@ -332,7 +334,7 @@ export abstract class BaseIssuesStore implements IBaseIssuesStore {
     const orderBy = this.orderBy;
     if (!orderBy) return;
 
-    return ISSUE_ORDERBY_KEY[orderBy];
+    return orderBy.includes("custom_field:") ? "custom_field_values" : ISSUE_ORDERBY_KEY[orderBy];
   }
 
   // The Issue Property corresponding to the group by value
@@ -1766,6 +1768,14 @@ export abstract class BaseIssuesStore implements IBaseIssuesStore {
   issuesSortWithOrderBy = (issueIds: string[], key: TIssueOrderByOptions | undefined): string[] => {
     const issues = this.rootIssueStore.issues.getIssuesByIds(issueIds, this.isArchived ? "archived" : "un-archived");
     const array = orderBy(issues, (issue) => convertToISODateString(issue["created_at"]), ["desc"]);
+
+    if (key?.replace(/^-/, "").startsWith("custom_field:")) {
+      const fieldId = key.split(":")[1];
+      const value = (issue: TIssue) => issue.custom_field_values?.[fieldId];
+      return getIssueIds(
+        orderBy(array, [(issue) => value(issue) == null, value], ["asc", key.startsWith("-") ? "desc" : "asc"])
+      );
+    }
 
     switch (key) {
       case "sort_order":

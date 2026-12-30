@@ -4,6 +4,8 @@
  * See the LICENSE file for details.
  */
 
+import { TextOutline } from "@makeplane/propel/icons";
+import { IssueActivityBlockComponent } from "./actions";
 import { observer } from "mobx-react";
 // helpers
 import { getValidKeysFromObject } from "@plane/utils";
@@ -50,10 +52,19 @@ export const IssueActivityItem = observer(function IssueActivityItem(props: TIss
 
   const componentDefaultProps = { activityId, ends };
 
-  const activityField = getActivityById(activityId)?.field;
+  const activity = getActivityById(activityId);
+  const activityField = activity?.field;
   switch (activityField) {
     case null: // default issue creation
       return <IssueDefaultActivity {...componentDefaultProps} />;
+    case "custom_field":
+      return (
+        <IssueActivityBlockComponent {...componentDefaultProps} icon={<TextOutline className="size-3.5" />}>
+          updated {activity?.comment} from {activity?.old_value === "null" ? "unset" : activity?.old_value}
+          {" to "}
+          {activity?.new_value === "null" ? "unset" : activity?.new_value}.
+        </IssueActivityBlockComponent>
+      );
     case "state":
       return <IssueStateActivity {...componentDefaultProps} showIssue={false} />;
     case "name":

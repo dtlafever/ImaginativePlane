@@ -6,6 +6,7 @@
 import json
 
 # Django import
+from django.db import transaction
 from django.utils import timezone
 from django.db.models import Q, Count, OuterRef, Func, F, Prefetch, Subquery
 from django.core.serializers.json import DjangoJSONEncoder
@@ -431,9 +432,14 @@ class IntakeIssueViewSet(BaseViewSet):
             if not intake_serializer.is_valid():
                 return Response(intake_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        # Both serializers are valid, now save them
+        # Persist the item and its intake status together before dispatching activity.
+        with transaction.atomic():
+            if issue_serializer:
+                issue_serializer.save()
+            if intake_serializer:
+                intake_serializer.save()
+
         if issue_serializer:
-            issue_serializer.save()
 
             # Check if the update is a migration description update
             is_migration_description_update = skip_activity and is_description_update
@@ -460,7 +466,6 @@ class IntakeIssueViewSet(BaseViewSet):
                     )
 
         if intake_serializer:
-            intake_serializer.save()
             # create a activity for status change
             issue_activity.delay(
                 type="intake.activity.created",

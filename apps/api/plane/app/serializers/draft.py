@@ -16,6 +16,8 @@ from plane.db.models import (
     Label,
     State,
     DraftIssue,
+    IssueType,
+    Project,
     DraftIssueAssignee,
     DraftIssueLabel,
     DraftIssueCycle,
@@ -25,6 +27,7 @@ from plane.db.models import (
     Module,
     EstimatePoint,
 )
+from plane.utils.work_item_types import resolve_type, prepare_fields, validate_parent
 from plane.utils.content_validator import (
     validate_html_content,
     validate_binary_data,
@@ -37,6 +40,10 @@ class DraftIssueCreateSerializer(BaseSerializer):
     state_id = serializers.PrimaryKeyRelatedField(
         source="state", queryset=State.objects.all(), required=False, allow_null=True
     )
+    type_id = serializers.PrimaryKeyRelatedField(
+        source="type", queryset=IssueType.objects.all(), required=False, allow_null=True
+    )
+    custom_field_values = serializers.DictField(child=serializers.JSONField(allow_null=True), required=False)
     parent_id = serializers.PrimaryKeyRelatedField(
         source="parent", queryset=Issue.objects.all(), required=False, allow_null=True
     )
@@ -150,6 +157,18 @@ class DraftIssueCreateSerializer(BaseSerializer):
         self.check_cycle_and_modules(
             self.initial_data.get("cycle_id"), self.initial_data.get("module_ids"), project_id, workspace_id
         )
+
+        project = Project.objects.get(pk=project_id)
+        issue_type = resolve_type(project, self.instance, attrs, incomplete=True)
+        validate_parent(project, self.instance, issue_type, attrs, incomplete=True)
+        if "custom_field_values" in attrs or "type" in attrs:
+            updates, retired = prepare_fields(
+                project, self.instance, issue_type, attrs, attrs.get("custom_field_values"), incomplete=True
+            )
+            existing = self.instance.custom_field_values if self.instance else {}
+            attrs["custom_field_values"] = {
+                key: value for key, value in (existing | updates).items() if key not in retired and value is not None
+            }
 
         return attrs
 
@@ -357,6 +376,7 @@ class DraftIssueSerializer(BaseSerializer):
             "created_by",
             "updated_by",
             "type_id",
+            "custom_field_values",
             "description_html",
         ]
         read_only_fields = fields

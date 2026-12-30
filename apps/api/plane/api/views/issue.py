@@ -83,6 +83,7 @@ from plane.db.models import (
     WorkspaceMember,
 )
 from plane.settings.storage import S3Storage
+from plane.utils.work_item_types import with_issue_field_values
 from plane.utils.path_validator import sanitize_filename
 from plane.utils.order_queryset import (
     ACTIVITY_ORDER_BY_ALLOWLIST,
@@ -483,7 +484,7 @@ class IssueListCreateAPIEndpoint(BaseAPIView):
             queryset=(issue_queryset),
             total_count_queryset=total_issue_queryset,
             on_results=lambda issues: IssueSerializer(
-                issues, many=True, fields=self.fields, expand=self.expand, context={"request": self.request}
+                with_issue_field_values(issues), many=True, fields=self.fields, expand=self.expand, context={"request": self.request}
             ).data,
         )
 

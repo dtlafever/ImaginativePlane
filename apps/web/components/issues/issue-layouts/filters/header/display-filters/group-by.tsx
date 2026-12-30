@@ -4,6 +4,8 @@
  * See the LICENSE file for details.
  */
 
+import { useParams } from "next/navigation";
+import { useWorkItemTypes } from "@/hooks/use-work-item-types";
 import { observer } from "mobx-react";
 import {
   MenuRadioGroup,
@@ -34,7 +36,10 @@ export const FilterGroupBy = observer(function FilterGroupBy(props: Props) {
   const selectedGroupBy = displayFilters?.group_by ?? null;
   const selectedSubGroupBy = displayFilters?.sub_group_by ?? null;
 
+  const { workspaceSlug, projectId } = useParams();
+  const { data } = useWorkItemTypes(workspaceSlug?.toString(), projectId?.toString());
   const options = useGroupByOptions(groupByOptions).filter((groupBy) => {
+    if (groupBy.key === "issue_type" && !data?.enabled) return false;
     // a board can't group and sub-group by the same property
     if (displayFilters?.layout === "kanban" && selectedSubGroupBy !== null && groupBy.key === selectedSubGroupBy)
       return false;

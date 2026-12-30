@@ -5,6 +5,7 @@
  * See the LICENSE file for details.
  */
 
+import { workItemValidationMessage } from "@/components/issues/work-item-types/field-input";
 import { useEffect, useRef, useState } from "react";
 import { isEqual, xor } from "lodash-es";
 import { observer } from "mobx-react";
@@ -254,7 +255,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       setToast({
         type: "error",
         title: t("error"),
-        message: error?.error ?? t(is_draft_issue ? "draft_creation_failed" : "issue_creation_failed"),
+        message:
+          workItemValidationMessage(error) || t(is_draft_issue ? "draft_creation_failed" : "issue_creation_failed"),
       });
       throw error;
     }
@@ -355,8 +357,9 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       setToast({
         type: "error",
         title: t("error"),
-        message: error?.error ?? t("issue_could_not_be_updated"),
+        message: workItemValidationMessage(error) || t("issue_could_not_be_updated"),
       });
+      throw error;
     }
   };
 

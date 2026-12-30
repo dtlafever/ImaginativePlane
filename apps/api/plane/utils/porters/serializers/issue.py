@@ -22,6 +22,8 @@ class IssueExportSerializer(IssueSerializer):
     state_name = serializers.CharField(source='state.name', read_only=True, default="")
     created_by_name = serializers.CharField(source='created_by.full_name', read_only=True, default="")
 
+    work_item_type = serializers.SerializerMethodField()
+    custom_fields = serializers.SerializerMethodField()
     assignees = serializers.SerializerMethodField()
     parent = serializers.SerializerMethodField()
     labels = serializers.SerializerMethodField()
@@ -63,7 +65,29 @@ class IssueExportSerializer(IssueSerializer):
             "link_count",
             "attachment_count",
             "is_draft",
+            "work_item_type",
+            "custom_fields",
         ]
+
+    def get_work_item_type(self, obj):
+        if obj.type is None:
+            return ""
+        links = getattr(obj.project, "export_issue_types", ())
+        link = next((link for link in links if link.issue_type_id == obj.type_id), None)
+        return (link.name_override if link else "") or obj.type.name
+
+    def get_custom_fields(self, obj):
+        result = []
+        for row in getattr(obj, "export_field_values", ()):
+            field = row.definition
+            value = row.value
+            entry = {"id": str(field.pk), "name": field.name, "value": value}
+            if field.kind == "single_select":
+                option = next((option for option in field.options.all() if str(option.pk) == value), None)
+                if option is not None:
+                    entry["option"] = option.name
+            result.append(entry)
+        return result
 
     def get_identifier(self, obj):
         return f"{obj.project.identifier}-{obj.sequence_id}"

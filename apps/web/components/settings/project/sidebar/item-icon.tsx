@@ -16,6 +16,7 @@ import {
   StateOutline,
   TriggerOutline,
   ViewsOutline,
+  WorkItemsOutline,
 } from "@makeplane/propel/icons";
 // plane imports
 import type { ISvgIcons } from "@plane/blocks/icons";
@@ -31,6 +32,7 @@ export const PROJECT_SETTINGS_ICONS: Record<TProjectSettingsTabs, IconGlyph | Re
   features_views: ViewsOutline,
   features_pages: PagesOutline,
   "page-templates": PagesOutline,
+  "work-item-types": WorkItemsOutline,
   features_intake: IntakeOutline,
   states: StateOutline,
   labels: LabelsOutline,

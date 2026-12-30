@@ -6,6 +6,7 @@
 import json
 
 # Django imports
+from django.db import transaction
 from django.utils import timezone
 from django.db.models import OuterRef, F, Value, UUIDField, Subquery, Count, IntegerField
 from django.utils.decorators import method_decorator
@@ -21,7 +22,7 @@ from rest_framework import status
 # Module imports
 from .. import BaseAPIView
 from plane.app.serializers import IssueSerializer
-from plane.app.permissions import ProjectEntityPermission, issue_hidden_from_guest, ROLE
+from plane.app.permissions import ProjectEntityPermission, issue_hidden_from_guest, visible_issue_q, ROLE
 from plane.db.models import (
     Issue,
     IssueLink,
@@ -37,6 +38,7 @@ from plane.utils.timezone_converter import user_timezone_converter
 from collections import defaultdict
 from plane.utils.host import base_host
 from plane.utils.order_queryset import order_issue_queryset
+from plane.utils.work_item_types import attach_issue_field_values, lock_project, validate_parent
 
 
 class SubIssuesEndpoint(BaseAPIView):
@@ -96,7 +98,7 @@ class SubIssuesEndpoint(BaseAPIView):
             .annotate(
                 sub_issues_count=Coalesce(
                     Subquery(
-                        Issue.issue_objects.filter(parent=OuterRef("id"))
+                        Issue.issue_objects.filter(visible_issue_q(request.user), parent=OuterRef("id"))
                         .order_by()
                         .values("parent")
                         .annotate(count=Count("id"))
@@ -171,7 +173,7 @@ class SubIssuesEndpoint(BaseAPIView):
         if order_by_param:
             sub_issues, order_by_param = order_issue_queryset(sub_issues, order_by_param)
 
-        sub_issues = list(
+        sub_issues = attach_issue_field_values(
             sub_issues.values(
                 "id",
                 "name",
@@ -185,6 +187,7 @@ class SubIssuesEndpoint(BaseAPIView):
                 "sequence_id",
                 "project_id",
                 "parent_id",
+                "type_id",
                 "cycle_id",
                 "module_ids",
                 "label_ids",
@@ -235,7 +238,9 @@ class SubIssuesEndpoint(BaseAPIView):
         )
 
     # Assign multiple sub issues
+    @transaction.atomic
     def post(self, request, slug, project_id, issue_id):
+        project = lock_project(project_id)
         # SECURITY: bind the parent issue to the URL workspace + project. A bare
         # pk lookup let any project member re-parent issues under a parent in a
         # different project/workspace.
@@ -258,9 +263,11 @@ class SubIssuesEndpoint(BaseAPIView):
         # Scope to workspace + project to prevent cross-project/cross-tenant IDOR
         sub_issues = Issue.issue_objects.filter(
             id__in=sub_issue_ids, workspace__slug=slug, project_id=project_id
-        )
+        ).select_related("type", "parent")
 
+        previous_parents = {str(issue.pk): issue.parent_id for issue in sub_issues}
         for sub_issue in sub_issues:
+            validate_parent(project, sub_issue, sub_issue.type, {"parent": parent_issue})
             sub_issue.parent = parent_issue
 
         _ = Issue.objects.bulk_update(sub_issues, ["parent"], batch_size=10)
@@ -277,17 +284,17 @@ class SubIssuesEndpoint(BaseAPIView):
 
         # Track the issue
         _ = [
-            issue_activity.delay(
+            transaction.on_commit(lambda sub_issue_id=sub_issue_id: issue_activity.delay(
                 type="issue.activity.updated",
                 requested_data=json.dumps({"parent": str(issue_id)}),
                 actor_id=str(request.user.id),
                 issue_id=sub_issue_id,
                 project_id=str(project_id),
-                current_instance=json.dumps({"parent": sub_issue_id}),
+                current_instance=json.dumps({"parent": previous_parents[sub_issue_id]}, default=str),
                 epoch=int(timezone.now().timestamp()),
                 notification=True,
                 origin=base_host(request=request, is_app=True),
-            )
+            ))
             for sub_issue_id in scoped_sub_issue_ids
         ]
 

@@ -26,7 +26,7 @@ export type TFilterFieldType = (typeof FILTER_FIELD_TYPE)[keyof typeof FILTER_FI
  */
 export type TSupportedFilterFieldConfigs<V extends TFilterValue = TFilterValue> =
   | TCoreFilterFieldConfigs<V>
-  | TExtendedFilterFieldConfigs<V>;
+  | TExtendedFilterFieldConfigs;
 
 // -------- RE-EXPORTS --------
 
