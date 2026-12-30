@@ -79,6 +79,34 @@ export const FilterValueInput = observer(function FilterValueInput<P extends TFi
     );
   }
 
+  if (filterFieldConfig?.type === FILTER_FIELD_TYPE.TEXT || filterFieldConfig?.type === FILTER_FIELD_TYPE.NUMBER) {
+    return (
+      <input
+        type={filterFieldConfig.type}
+        step={filterFieldConfig.type === FILTER_FIELD_TYPE.NUMBER ? "any" : undefined}
+        key={String(condition.value)}
+        defaultValue={String(condition.value ?? "")}
+        aria-label="Filter value"
+        disabled={isDisabled}
+        className="text-sm max-w-32 min-w-14 bg-transparent px-2"
+        onBlur={(event) => {
+          const { value, valueAsNumber } = event.currentTarget;
+          if (filterFieldConfig.type === FILTER_FIELD_TYPE.NUMBER) {
+            if (Number.isFinite(valueAsNumber)) onChange(valueAsNumber as SingleOrArray<V>);
+          } else {
+            onChange(value as SingleOrArray<V>);
+          }
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            event.currentTarget.blur();
+          }
+        }}
+      />
+    );
+  }
+
   return <AdditionalFilterValueInput {...props} />;
 });
 

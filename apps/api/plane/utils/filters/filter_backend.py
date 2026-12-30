@@ -4,6 +4,7 @@
 
 # Python imports
 import json
+import re
 
 # Django imports
 from django.db.models import Q
@@ -15,6 +16,9 @@ from rest_framework import filters
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from plane.utils.exception_logger import log_exception
+
+
+CUSTOM_FIELD_FILTER = re.compile(r"customproperty_([0-9a-fA-F-]{36})__exact\Z")
 
 
 class ComplexFilterBackend(filters.BaseFilterBackend):
@@ -137,7 +141,7 @@ class ComplexFilterBackend(filters.BaseFilterBackend):
         Returns:
             The transformed field name to validate against the FilterSet
         """
-        return field_name
+        return "custom_field" if CUSTOM_FIELD_FILTER.fullmatch(field_name) else field_name
 
     def _extract_field_names(self, filter_data):
         """Extract all field names from a nested filter structure"""
@@ -212,8 +216,19 @@ class ComplexFilterBackend(filters.BaseFilterBackend):
                 return None
             return ~child_q
 
-        # Leaf dict: evaluate via FilterSet to get a Q object
-        return self._build_leaf_q(node, view, queryset)
+        # Dynamic field keys map to the same declared filter. Evaluate each separately
+        # so multiple custom fields in one leaf cannot overwrite each other.
+        conditions = {}
+        result = Q()
+        for key, value in node.items():
+            match = CUSTOM_FIELD_FILTER.fullmatch(key)
+            if match:
+                result &= self._build_leaf_q(
+                    {"custom_field": json.dumps({"id": match[1], "value": value})}, view, queryset
+                )
+            else:
+                conditions[key] = value
+        return result & self._build_leaf_q(conditions, view, queryset) if conditions else result
 
     def _preprocess_leaf_conditions(self, leaf_conditions, view, queryset):
         """Hook: Preprocess leaf conditions before building Q object.

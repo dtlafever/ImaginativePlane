@@ -137,6 +137,7 @@ class OffsetPaginator:
             queryset = queryset.order_by(
                 (F(*self.key).desc(nulls_last=True) if self.desc else F(*self.key).asc(nulls_last=True)),
                 "-created_at",
+                *(("id",) if self.key == ("custom_field_order",) else ()),
             )
         # The current page
         page = cursor.offset
@@ -259,6 +260,7 @@ class GroupedOffsetPaginator(OffsetPaginator):
                         else F(*self.key).asc(nulls_last=True)  # Order by asc if set
                     ),
                     F("created_at").desc(),
+                    *((F("id").asc(),) if self.key == ("custom_field_order",) else ()),
                 ),
             )
         )
@@ -266,6 +268,7 @@ class GroupedOffsetPaginator(OffsetPaginator):
         results = queryset.filter(row_number__gt=offset, row_number__lt=stop).order_by(
             (F(*self.key).desc(nulls_last=True) if self.desc else F(*self.key).asc(nulls_last=True)),
             F("created_at").desc(),
+            *((F("id").asc(),) if self.key == ("custom_field_order",) else ()),
         )
 
         # Adjust cursors based on the grouped results for pagination
@@ -469,6 +472,7 @@ class SubGroupedOffsetPaginator(OffsetPaginator):
         results = queryset.filter(row_number__gt=offset, row_number__lt=stop).order_by(
             (F(*self.key).desc(nulls_last=True) if self.desc else F(*self.key).asc(nulls_last=True)),
             F("created_at").desc(),
+            *((F("id").asc(),) if self.key == ("custom_field_order",) else ()),
         )
 
         # Adjust cursors based on the grouped results for pagination

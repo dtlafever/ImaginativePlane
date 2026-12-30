@@ -31,6 +31,7 @@ import type {
   IState,
   IUserLite,
   TFilterConfig,
+  TExactOperatorConfigs,
   IIssueLabel,
   IModule,
   IProject,
@@ -416,6 +417,29 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
       ],
     ]),
   };
+  const customFilterConfigs: TFilterConfig<TWorkItemFilterProperty>[] = (typeSettings?.fields ?? []).map((field) => {
+    const config: TExactOperatorConfigs =
+      field.kind === "single_select" || field.kind === "checkbox"
+        ? {
+            type: FILTER_FIELD_TYPE.SINGLE_SELECT,
+            getOptions:
+              field.kind === "single_select"
+                ? field.options.map((option) => ({ id: option.id, value: option.id, label: option.name }))
+                : [
+                    { id: "true", value: "true", label: "Yes" },
+                    { id: "false", value: "false", label: "No" },
+                  ],
+          }
+        : field.kind === "date"
+          ? { type: FILTER_FIELD_TYPE.DATE }
+          : { type: field.kind };
+    return {
+      id: `customproperty_${field.id}`,
+      label: field.name,
+      isEnabled: !!typeSettings?.enabled && field.is_active,
+      supportedOperatorConfigsMap: new Map([[EQUALITY_OPERATOR.EXACT, config]]),
+    };
+  });
 
   return {
     areAllConfigsInitialized,
@@ -436,10 +460,12 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
       createdByFilterConfig,
       subscriberFilterConfig,
       typeFilterConfig,
+      ...customFilterConfigs,
     ],
     configMap: {
       project_id: projectFilterConfig,
       type_id: typeFilterConfig,
+      ...Object.fromEntries(customFilterConfigs.map((config) => [config.id, config])),
       state_group: stateGroupFilterConfig,
       state_id: stateFilterConfig,
       label_id: labelFilterConfig,

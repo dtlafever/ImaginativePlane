@@ -4,6 +4,8 @@
  * See the LICENSE file for details.
  */
 
+import { displayFieldValue } from "@/components/issues/work-item-types/field-input";
+import { useWorkItemTypes } from "@/hooks/use-work-item-types";
 import type { Dispatch, MouseEvent, MutableRefObject, SetStateAction } from "react";
 import { useRef, useState } from "react";
 import { observer } from "mobx-react";
@@ -193,6 +195,7 @@ const IssueRowDetails = observer(function IssueRowDetails(props: IssueRowDetails
   const menuActionRef = useRef<HTMLButtonElement | null>(null);
   // router
   const { workspaceSlug, projectId } = useParams();
+  const { data: types } = useWorkItemTypes(workspaceSlug?.toString(), projectId?.toString());
   // hooks
   const { getProjectIdentifierById } = useProject();
   const { getIsIssuePeeked, peekIssue } = useIssueDetail(isEpic ? EIssueServiceType.EPICS : EIssueServiceType.ISSUES);
@@ -382,6 +385,14 @@ const IssueRowDetails = observer(function IssueRowDetails(props: IssueRowDetails
           isEstimateEnabled={isEstimateEnabled}
         />
       ))}
+      {types?.enabled &&
+        types.fields
+          .filter((field) => field.is_active)
+          .map((field) => (
+            <td key={field.id} className="text-sm max-w-72 min-w-32 truncate border-r border-b border-subtle px-3">
+              {displayFieldValue(field, issueDetail.custom_field_values?.[field.id])}
+            </td>
+          ))}
       {/* Config column cell, pinned to the right edge: holds the row's quick actions */}
       <td className="right-0 z-10 w-12 min-w-12 border-b-[0.5px] border-l-[0.5px] border-subtle bg-surface-1 shadow-direction-left md:sticky">
         <div className="flex items-center justify-center">

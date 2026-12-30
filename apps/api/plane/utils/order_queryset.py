@@ -2,7 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-from django.db.models import Case, CharField, Min, Value, When
+from uuid import UUID
+
+from django.db.models import Case, CharField, F, Min, OuterRef, Subquery, Value, When
+
+from plane.db.models import IssueFieldValue
 
 # Custom ordering for priority and state
 PRIORITY_ORDER = ["urgent", "high", "medium", "low", "none"]
@@ -158,6 +162,22 @@ def sanitize_order_by(value, allowed_fields, default="-created_at"):
 
 
 def order_issue_queryset(issue_queryset, order_by_param="-created_at"):
+    if order_by_param and order_by_param.removeprefix("-").startswith("custom_field:"):
+        try:
+            field_id = UUID(order_by_param.split(":", 1)[1])
+        except ValueError:
+            pass
+        else:
+            values = IssueFieldValue.objects.filter(
+                issue_id=OuterRef("pk"), definition_id=field_id, project_id=OuterRef("project_id"),
+                retired_at__isnull=True,
+            ).order_by().values("value")
+            descending = order_by_param.startswith("-")
+            order = F("custom_field_order").desc(nulls_last=True) if descending else F("custom_field_order").asc(nulls_last=True)
+            return (
+                issue_queryset.annotate(custom_field_order=Subquery(values)).order_by(order, "-created_at", "id"),
+                "-custom_field_order" if descending else "custom_field_order",
+            )
     # Reject any field that is not in the allowlist before building the queryset.
     # An unrecognised value is silently replaced with the safe default so callers
     # receive consistent output rather than an ORM error or data leak.
